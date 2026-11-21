@@ -1,291 +1,311 @@
-const anaSayfa = 'index.html';
-const ilkUyeler = [{ad:'Osman', kullanici:'osman', sifre:'1976', rol:'ana', departman:'Tüm departmanlar'}];
-const ilkDepartmanlar = ['Yazılım','Mekanik','PR'];
-const ilkGorevler = [];
-const ilkDuyurular = [];
-const ilkEtkinlikler = [];
-function oku(anahtar, varsayilan) { try { return JSON.parse(localStorage.getItem(anahtar)) || varsayilan; } catch { return varsayilan; } }
-function yaz(anahtar, deger) { try { localStorage.setItem(anahtar, JSON.stringify(deger)); } catch {} }
-const ornekKullaniciAdlari = new Set(['ayse','mehmet','zeynep','elif','can']);
-const kayitliUyeler = oku('takimUyeleri', null);
-if (!kayitliUyeler) yaz('takimUyeleri', ilkUyeler);
-else {
-  const uyeler = kayitliUyeler.filter(u => !ornekKullaniciAdlari.has(String(u.kullanici).toLowerCase()));
-  const anaYonetici = uyeler.find(u => String(u.kullanici).toLowerCase() === 'osman');
-  if (anaYonetici) Object.assign(anaYonetici, ilkUyeler[0]);
-  else uyeler.unshift(ilkUyeler[0]);
-  yaz('takimUyeleri', uyeler);
-}
-const kayitliDepartmanlar = oku('takimDepartmanlari', null);
-if (!kayitliDepartmanlar) yaz('takimDepartmanlari', ilkDepartmanlar);
-else {
-  const adDonusumu = {'Tasarım':'PR','Pazarlama':'PR'};
-  const departmanlar = [...new Set(kayitliDepartmanlar.map(d => adDonusumu[d] || d).filter(Boolean))];
-  if (!departmanlar.some(d => d.toLowerCase() === 'pr')) departmanlar.push('PR');
-  yaz('takimDepartmanlari', departmanlar);
-  for (const anahtar of ['takimUyeleri','takimGorevleri','takimDuyurulari','takimEtkinlikleri']) {
-    const kayitlar = oku(anahtar, []);
-    let degisti = false;
-    kayitlar.forEach(k => { if (adDonusumu[k.departman]) { k.departman = adDonusumu[k.departman]; degisti = true; } });
-    if (degisti) yaz(anahtar, kayitlar);
-  }
-}
-if (!oku('takimGorevleri', null)) yaz('takimGorevleri', ilkGorevler);
-if (!oku('takimDuyurulari', null)) yaz('takimDuyurulari', ilkDuyurular);
-if (!oku('takimEtkinlikleri', null)) yaz('takimEtkinlikleri', ilkEtkinlikler);
-function eskiOrnekleriSil(anahtar, basliklar) {
-  const kayitlar = oku(anahtar, []);
-  yaz(anahtar, kayitlar.filter(k => !basliklar.has(k.baslik)));
-}
-eskiOrnekleriSil('takimGorevleri', new Set(['Haftalık raporu hazırla','Yeni fikirleri listele','Parça kontrol listesini tamamla']));
-eskiOrnekleriSil('takimDuyurulari', new Set(['Yeni çalışma planı']));
-eskiOrnekleriSil('takimEtkinlikleri', new Set(['Haftalık takım toplantısı']));
-try {
-  const eskiOturum = JSON.parse(localStorage.getItem('takimOturumu') || 'null');
-  if (eskiOturum && ornekKullaniciAdlari.has(String(eskiOturum.kullanici).toLowerCase())) localStorage.removeItem('takimOturumu');
-} catch {}
-const uyeOku = () => oku('takimUyeleri', ilkUyeler);
-const gorevOku = () => oku('takimGorevleri', ilkGorevler);
-const departmanOku = () => oku('takimDepartmanlari', ilkDepartmanlar);
-const duyuruOku = () => oku('takimDuyurulari', ilkDuyurular);
-const etkinlikOku = () => oku('takimEtkinlikleri', ilkEtkinlikler);
-const oturum = () => {
- const kayitli = oku('takimOturumu', null);
- if (!kayitli) return null;
- const kisi = uyeOku().find(u => u.kullanici === kayitli.kullanici);
- return kisi ? {ad:kisi.ad,kullanici:kisi.kullanici,rol:kisi.rol,departman:kisi.departman} : null;
-};
-if (new URLSearchParams(location.search).has('oturum')) history.replaceState(null, '', location.pathname);
-const ana = document.querySelector('main');
-const sayfa = location.pathname.split('/').pop() || anaSayfa;
-const basliklar = {'index.html':'Ana Sayfa','gorevler.html':'Görevler','etkinlikler.html':'Etkinlikler','duyurular.html':'Duyurular','departmanlar.html':'Departmanlar','uyeler.html':'Üyeler','giris.html':'Giriş'};
-const yetki = oturum();
-if (sayfa !== 'giris.html' && !yetki) location.replace('giris.html');
-if (sayfa === 'giris.html' && yetki) location.replace('index.html');
-if (sayfa !== 'giris.html' && yetki) {
-  menuKur();
-  document.querySelectorAll('nav a').forEach(a => { if (a.getAttribute('href') === sayfa) a.classList.add('aktif'); });
-  const header = document.querySelector('header');
-  const cikis = document.createElement('button'); cikis.className = 'cikis'; cikis.textContent = `${yetki.ad} · ${yetki.rol === 'ana' ? 'Ana Kaptan' : yetki.rol === 'yan' ? 'Yan Kaptan' : 'Üye'} · Çıkış`;
-  cikis.onclick = () => { try { localStorage.removeItem('takimOturumu'); } catch {} location.href = 'giris.html'; };
-  header.append(cikis);
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { supabaseConfig } from "./supabase-config.js";
 
-  if (sayfa === 'index.html') anaSayfaKur();
-  if (sayfa === 'gorevler.html') gorevlerKur();
-  if (sayfa === 'departmanlar.html') departmanlarKur();
-  if (sayfa === 'uyeler.html') uyelerKur();
-  if (sayfa === 'duyurular.html') icerikKur('duyuru');
-  if (sayfa === 'etkinlikler.html') icerikKur('etkinlik');
+const db = createClient(supabaseConfig.url, supabaseConfig.publishableKey);
+const main = document.querySelector("main");
+const page = location.pathname.split("/").pop() || "index.html";
+const data = { user: null, profile: null, departments: [], people: [], tasks: [], announcements: [], events: [] };
+const roleNames = { admin: "Ana Kaptan", captain: "Yan Kaptan", member: "Üye" };
+const $ = (s, r = document) => r.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
+const dateText = (v, empty = "—") => { if (!v) return empty; const p = String(v).slice(0,10).split("-"); return p.length === 3 ? p[2]+"."+p[1]+"."+p[0] : esc(v); };
+const admin = () => data.profile?.role === "admin";
+const captain = () => data.profile?.role === "captain";
+const member = () => data.profile?.role === "member";
+const deptName = id => data.departments.find(x => x.id === id)?.name || "Atanmamış";
+const personName = id => data.people.find(x => x.id === id)?.full_name || "Atanmamış";
+function message(text, error = false) {
+  let el = $("#appMessage");
+  if (!el) { el = document.createElement("p"); el.id = "appMessage"; main?.prepend(el); }
+  el.setAttribute("role", error ? "alert" : "status"); el.textContent = text; el.classList.toggle("hata", error);
 }
-function menuKur() {
- const nav = document.querySelector('header nav');
- if (!nav) return;
- nav.innerHTML = `<ul>
-  <li><a href="index.html">Ana Sayfa</a></li>
-  <li><a href="gorevler.html">Görevler</a></li>
-  <li><a href="etkinlikler.html">Etkinlikler</a></li>
-  <li><a href="duyurular.html">Duyurular</a></li>
-  <li><a href="departmanlar.html">Departmanlar</a></li>
-  <li><a href="uyeler.html">Üyeler ve Kaptanlar</a></li>
- </ul>`;
+function check(r) { if (r.error) throw r.error; return r.data; }
+async function loadData() {
+  const results = await Promise.all([
+    db.from("departments").select("id,name").order("name"),
+    db.from("profiles").select("id,full_name,username,role,department_id").order("full_name"),
+    db.from("tasks").select("*").order("starts_on"),
+    db.from("announcements").select("*").order("publish_on"),
+    db.from("events").select("*").order("starts_on")
+  ]);
+  results.forEach(check);
+  data.departments = results[0].data || [];
+  data.people = results[1].data || [];
+  data.tasks = results[2].data || [];
+  data.announcements = results[3].data || [];
+  data.events = results[4].data || [];
 }
-function girisKur() {
- const form = document.querySelector('#girisForm');
- function girisYap(kullanici, sifre) { const mesaj = document.querySelector('#girisMesaji'); const kisi = uyeOku().find(u => u.kullanici.toLowerCase() === kullanici.trim().toLowerCase() && u.sifre === sifre); if (!kisi) { mesaj.textContent = 'Kullanıcı adı veya şifre yanlış.'; return; } try { yaz('takimOturumu', kisi); } catch {} location.href = 'index.html'; }
- form.onsubmit = e => { e.preventDefault(); girisYap(form.elements.namedItem('kullanici').value, form.elements.namedItem('sifre').value); };
+async function getProfile(id) {
+  const r = await db.from("profiles").select("id,full_name,username,role,department_id").eq("id", id).maybeSingle();
+  if (r.error) throw r.error;
+  return r.data;
 }
-function bugunISO() { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-function tarihiGoster(tarih, bosMetin='—') { if(!tarih)return bosMetin; const parcalar=String(tarih).split('-'); return parcalar.length===3?`${parcalar[2]}.${parcalar[1]}.${parcalar[0]}`:String(tarih); }
-function gorevSonTarihi(g) { return g.sonTarih || g.tarih || ''; }
-function etkinlikBaslangici(e) { return e.baslangicTarihi || e.tarih || bugunISO(); }
-function etkinlikBitisi(e) { return e.bitisTarihi || e.tarih || etkinlikBaslangici(e); }
-function anaSayfaKur() {
- const gorevler = gorevOku().filter(g => (yetki.rol === 'ana' || (yetki.rol === 'yan' && g.departman === yetki.departman) || (yetki.rol === 'uye' && g.kisi === yetki.ad)) && g.durum !== 'Tamamlandı');
- const yaklasanGorevler = [...gorevler].sort((a,b) => {
-  const ta=gorevSonTarihi(a)||'9999-12-31', tb=gorevSonTarihi(b)||'9999-12-31';
-  return ta.localeCompare(tb);
- }).slice(0,3);
- const bugun=bugunISO();
- const etkinlikler=etkinlikOku().filter(e=>yetki.rol==='ana'||e.departman==='Tüm departmanlar'||e.departman===yetki.departman).filter(e=>etkinlikBitisi(e)>=bugun).sort((a,b)=>etkinlikBaslangici(a).localeCompare(etkinlikBaslangici(b))).slice(0,3);
- const duyurular=duyuruOku().filter(d=>yetki.rol==='ana'||d.departman==='Tüm departmanlar'||d.departman===yetki.departman).filter(d=>(d.tarih||'')>=bugun).sort((a,b)=>(a.tarih||'').localeCompare(b.tarih||'')).slice(0,3);
- const gorevIcerigi=yaklasanGorevler.length?yaklasanGorevler.map(g=>`<li><strong>${guvenli(g.baslik)}</strong><span>${guvenli(g.kisi)} · ${guvenli(g.departman)} · ${gorevSonTarihi(g)?tarihiGoster(gorevSonTarihi(g)):'Süresiz'}</span></li>`).join(''):'<li class="bos-icerik">Bekleyen görev yok.</li>';
- const etkinlikIcerigi=etkinlikler.length?etkinlikler.map(e=>`<li><strong>${guvenli(e.baslik)}</strong><span>${tarihiGoster(etkinlikBaslangici(e))}${etkinlikBitisi(e)!==etkinlikBaslangici(e)?` – ${tarihiGoster(etkinlikBitisi(e))}`:''} · ${guvenli(e.yer||'Yer belirtilmedi')}</span></li>`).join(''):'<li class="bos-icerik">Yaklaşan etkinlik yok.</li>';
- const duyuruIcerigi=duyurular.length?duyurular.map(d=>`<li><strong>${guvenli(d.baslik)}</strong><span>${tarihiGoster(d.tarih)} · ${guvenli(d.departman)}</span></li>`).join(''):'<li class="bos-icerik">Yaklaşan duyuru yok.</li>';
- ana.innerHTML=`<div class="dashboard-welcome"><span class="eyebrow">TAKIM ÖZETİ</span><h2>Merhaba, ${guvenli(yetki.ad)}</h2><p>${yetki.rol==='ana'?'Tüm takımın güncel durumu.':yetki.rol==='yan'?`${guvenli(yetki.departman)} departmanının güncel durumu.`:'Sana atanan işler ve takım takvimi.'}</p></div><div class="dashboard-grid"><section class="dashboard-panel"><span class="eyebrow">${yetki.rol==='uye'?'GÖREVLERİM':yetki.rol==='yan'?'DEPARTMAN GÖREVLERİ':'YAKLAŞAN GÖREVLER'}</span><ul>${gorevIcerigi}</ul><a class="dashboard-more" href="gorevler.html">Görevleri aç <span aria-hidden="true">↗</span></a></section><section class="dashboard-panel"><span class="eyebrow">YAKLAŞAN ETKİNLİKLER</span><ul>${etkinlikIcerigi}</ul><a class="dashboard-more" href="etkinlikler.html">Etkinlikleri aç <span aria-hidden="true">↗</span></a></section><section class="dashboard-panel"><span class="eyebrow">YAKLAŞAN DUYURULAR</span><ul>${duyuruIcerigi}</ul><a class="dashboard-more" href="duyurular.html">Duyuruları aç <span aria-hidden="true">↗</span></a></section></div>`;
-}
-function gorevTablosuHTML(id, liste, durumDuzelt=false, yonetim=false) {
- const satirlar=liste.map(g=>`<tr><td>${guvenli(g.baslik)}</td><td>${guvenli(g.departman)}</td><td>${guvenli(g.kisi)}</td><td>${tarihiGoster(g.baslangicTarihi,'—')}</td><td>${tarihiGoster(gorevSonTarihi(g),'Süresiz')}</td><td>${durumDuzelt?`<select data-durum="${guvenli(g.id)}"><option ${g.durum==='Bekliyor'?'selected':''}>Bekliyor</option><option ${g.durum==='Devam ediyor'?'selected':''}>Devam ediyor</option><option ${g.durum==='Tamamlandı'?'selected':''}>Tamamlandı</option></select>`:guvenli(g.durum||'Bekliyor')}</td>${yonetim?`<td class="islem-hucre"><button type="button" class="buton-ikincil" data-gorev-duzenle="${guvenli(g.id)}">Düzenle</button><button type="button" class="buton-sil" data-gorev-sil="${guvenli(g.id)}">Sil</button></td>`:''}</tr>`).join('');
- const colspan=yonetim?7:6;
- return `<div class="kart tablo-karti"><table><thead><tr><th>Görev</th><th>Departman</th><th>Sorumlu</th><th>Başlangıç</th><th>Son tarih</th><th>Durum</th>${yonetim?'<th>İşlem</th>':''}</tr></thead><tbody id="${id}">${satirlar||`<tr><td colspan="${colspan}" class="bos-icerik">Henüz görev yok.</td></tr>`}</tbody></table></div>`;
-}
-function gorevlerKur() {
- const ekleYetkisi = yetki.rol === 'ana' || yetki.rol === 'yan';
- const yonetebilir = yetki.rol === 'ana';
- const tumGorevler=gorevOku();
- const kendiDepartmanGorevleri=yetki.rol==='uye'?tumGorevler.filter(g=>g.departman===yetki.departman&&g.kisi!==yetki.ad):[];
- const gorevler=tumGorevler.filter(g=>yetki.rol==='ana'||(yetki.rol==='yan'&&g.departman===yetki.departman)||(yetki.rol==='uye'&&g.kisi===yetki.ad));
- ana.innerHTML=`<h2>Görevler</h2><p>${yetki.rol==='ana'?'Bütün departmanların görevleri.':yetki.rol==='yan'?`${guvenli(yetki.departman)} departmanının görevleri.`:'Kendi görevlerin ve departmanındaki diğer görevler.'}</p><section id="gorevEkleBolum"></section>${yetki.rol==='uye'?`<section class="gorev-bolumu"><h3>Görevlerim</h3>${gorevTablosuHTML('kendiGorevTablo',gorevler,true)}</section><section class="gorev-bolumu"><h3>${guvenli(yetki.departman)} departmanındaki diğer görevler</h3>${gorevTablosuHTML('departmanGorevTablo',kendiDepartmanGorevleri,false)}</section>`:gorevTablosuHTML('gorevTablo',gorevler,false,yonetebilir)}`;
- if(ekleYetkisi){
-  const bolum=document.querySelector('#gorevEkleBolum');
-  bolum.innerHTML=`<section class="kart"><h3 id="gorevFormBaslik">Yeni görev ver</h3><form id="gorevForm"><input type="hidden" name="id"><label>Görev adı<input name="baslik" required></label><label>Departman<select name="departman" required></select></label><label>Üye<select name="kisi" required></select></label><label>Başlangıç tarihi<input type="date" name="baslangicTarihi" required></label><label>Son tarih <span class="yardimci-metin">Boş bırakılırsa süresiz</span><input type="date" name="sonTarih"></label>${yonetebilir?'<label>Durum<select name="durum"><option>Bekliyor</option><option>Devam ediyor</option><option>Tamamlandı</option></select></label>':''}<div class="form-islemleri"><button id="gorevKaydet">Görev ekle</button>${yonetebilir?'<button type="button" id="gorevVazgec" class="buton-ikincil" hidden>Vazgeç</button>':''}</div></form></section>`;
-  const gform=document.querySelector('#gorevForm');
-  const d=formEleman('#gorevForm','departman');
-  d.innerHTML=(yetki.rol==='ana'?departmanOku():[yetki.departman]).map(x=>`<option value="${guvenli(x)}">${guvenli(x)}</option>`).join('');
-  const baslangic=formEleman('#gorevForm','baslangicTarihi');baslangic.value=bugunISO();
-  let seciliKisi='';
-  function kisiDoldur(){
-   const kisiler=uyeOku().filter(u=>u.rol!=='ana'&&u.departman===gform.elements.departman.value);
-   gform.elements.kisi.innerHTML=kisiler.map(u=>`<option value="${guvenli(u.ad)}">${guvenli(u.ad)}</option>`).join('');
-   if(seciliKisi&&!kisiler.some(u=>u.ad===seciliKisi))gform.elements.kisi.insertAdjacentHTML('beforeend',`<option value="${guvenli(seciliKisi)}">${guvenli(seciliKisi)}</option>`);
-   if(seciliKisi)gform.elements.kisi.value=seciliKisi;seciliKisi='';
+async function loginPage() {
+  const form = $("#girisForm"), out = $("#girisMesaji");
+  const { data: { session } } = await db.auth.getSession();
+  if (session) {
+    const p = await getProfile(session.user.id).catch(() => null);
+    if (p && p.role !== "pending") { location.replace("index.html"); return; }
+    await db.auth.signOut();
   }
-  d.onchange=kisiDoldur;kisiDoldur();
-  gform.onsubmit=e=>{
-   e.preventDefault();const f=new FormData(gform);const liste=gorevOku();const id=f.get('id');
-   const kayit={id:id?Number(id):Date.now(),baslik:String(f.get('baslik')).trim(),departman:f.get('departman'),kisi:f.get('kisi'),baslangicTarihi:f.get('baslangicTarihi')||bugunISO(),sonTarih:f.get('sonTarih')||'',durum:gform.elements.durum?.value||'Bekliyor'};
-   const index=liste.findIndex(g=>String(g.id)===String(id));if(index<0)liste.push(kayit);else liste[index]=kayit;
-   yaz('takimGorevleri',liste);gorevlerKur();
-  };
-  if(yonetebilir){
-   document.querySelector('#gorevVazgec').onclick=()=>gorevlerKur();
-   document.querySelector('#gorevTablo').addEventListener('click',e=>{
-    const edit=e.target.closest('[data-gorev-duzenle]');const remove=e.target.closest('[data-gorev-sil]');
-    if(edit){const g=gorevOku().find(x=>String(x.id)===edit.dataset.gorevDuzenle);if(!g)return;
-     gform.elements.id.value=g.id;gform.elements.baslik.value=g.baslik;d.value=g.departman;seciliKisi=g.kisi;kisiDoldur();gform.elements.kisi.value=g.kisi;baslangic.value=g.baslangicTarihi||bugunISO();gform.elements.sonTarih.value=g.sonTarih||g.tarih||'';gform.elements.durum.value=g.durum||'Bekliyor';
-     document.querySelector('#gorevFormBaslik').textContent='Görevi düzenle';document.querySelector('#gorevKaydet').textContent='Değişiklikleri kaydet';document.querySelector('#gorevVazgec').hidden=false;gform.scrollIntoView({behavior:'smooth',block:'center'});
+  form?.addEventListener("submit", async e => {
+    e.preventDefault(); out.textContent = "";
+    const button = form.querySelector("button"); if (button) button.disabled = true;
+    const result = await db.auth.signInWithPassword({ email: form.elements.email.value.trim(), password: form.elements.sifre.value });
+    if (result.error) { out.textContent = "E-posta veya şifre hatalı."; if (button) button.disabled = false; return; }
+    const p = await getProfile(result.data.user.id).catch(() => null);
+    if (!p || p.role === "pending") {
+      await db.auth.signOut(); out.textContent = "Hesabın yönetici tarafından henüz etkinleştirilmemiş.";
+      if (button) button.disabled = false; return;
     }
-    if(remove){const g=gorevOku().find(x=>String(x.id)===remove.dataset.gorevSil);if(!g||!confirm(`“${g.baslik}” görevi silinsin mi?`))return;yaz('takimGorevleri',gorevOku().filter(x=>String(x.id)!==String(g.id)));gorevlerKur();}
-   });
+    location.replace("index.html");
+  });
+}
+async function passwordPage() {
+  const form = $("#passwordForm"), out = $("#passwordMessage");
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { out.textContent = "Davet bağlantısı geçersiz veya süresi dolmuş. Yöneticinden yeni davet iste."; form.hidden = true; return; }
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const pw = form.elements.password.value, confirmPw = form.elements.confirmPassword.value;
+    if (pw.length < 10) { out.textContent = "Şifre en az 10 karakter olmalı."; return; }
+    if (pw !== confirmPw) { out.textContent = "Şifreler eşleşmiyor."; return; }
+    const r = await db.auth.updateUser({ password: pw });
+    if (r.error) { out.textContent = "Şifre kaydedilemedi: " + r.error.message; return; }
+    location.replace("index.html");
+  });
+}
+function navSetup() {
+  const header = $("header"); let nav = $("nav", header);
+  if (!nav) { nav = document.createElement("nav"); nav.setAttribute("aria-label","Ana menü"); header.append(nav); }
+  nav.innerHTML = '<ul><li><a href="index.html">Ana Sayfa</a></li><li><a href="gorevler.html">Görevler</a></li><li><a href="etkinlikler.html">Etkinlikler</a></li><li><a href="duyurular.html">Duyurular</a></li><li><a href="departmanlar.html">Departmanlar</a></li>' + (admin() ? '<li><a href="uyeler.html">Üyeler ve Kaptanlar</a></li>' : '') + '</ul>';
+  nav.querySelectorAll("a").forEach(a => { if (a.getAttribute("href") === page) a.classList.add("aktif"); });
+  const b = document.createElement("button"); b.className = "cikis";
+  b.textContent = data.profile.full_name + " · " + (roleNames[data.profile.role] || "") + " · Çıkış";
+  b.onclick = async () => { await db.auth.signOut(); location.replace("giris.html"); }; header.append(b);
+}
+function table(tasks, options = {}) {
+  const rows = tasks.map(t => {
+    const status = options.changeStatus && t.assignee_id === data.user.id
+      ? '<select data-status="' + esc(t.id) + '"><option ' + (t.status === "Bekliyor" ? "selected" : "") + '>Bekliyor</option><option ' + (t.status === "Devam ediyor" ? "selected" : "") + '>Devam ediyor</option><option ' + (t.status === "Tamamlandı" ? "selected" : "") + '>Tamamlandı</option></select>'
+      : esc(t.status);
+    return '<tr><td>' + esc(t.title) + '</td><td>' + esc(deptName(t.department_id)) + '</td><td>' + esc(personName(t.assignee_id)) + '</td><td>' + dateText(t.starts_on) + '</td><td>' + dateText(t.due_on,"Süresiz") + '</td><td>' + status + '</td>' +
+      (options.manage ? '<td class="islem-hucre"><button class="buton-ikincil" data-edit-task="' + esc(t.id) + '">Düzenle</button> <button class="buton-sil" data-delete-task="' + esc(t.id) + '">Sil</button></td>' : '') + '</tr>';
+  }).join("");
+  const cols = options.manage ? 7 : 6;
+  return '<div class="kart tablo-karti"><table><thead><tr><th>Görev</th><th>Departman</th><th>Sorumlu</th><th>Başlangıç</th><th>Son tarih</th><th>Durum</th>' + (options.manage ? '<th>İşlem</th>' : '') + '</tr></thead><tbody>' +
+    (rows || '<tr><td colspan="' + cols + '" class="bos-icerik">Henüz görev yok.</td></tr>') + '</tbody></table></div>';
+}
+function dashboard() {
+  let tasks = data.tasks.filter(t => t.status !== "Tamamlandı");
+  if (member()) tasks = tasks.filter(t => t.assignee_id === data.user.id);
+  if (captain()) tasks = tasks.filter(t => t.department_id === data.profile.department_id);
+  tasks.sort((a,b) => (a.due_on || "9999-12-31").localeCompare(b.due_on || "9999-12-31"));
+  const events = data.events.filter(x => (!member() && !captain()) || x.department_id === null || x.department_id === data.profile.department_id).filter(x => x.ends_on >= today()).slice(0,3);
+  const notices = data.announcements.filter(x => (!member() && !captain()) || x.department_id === null || x.department_id === data.profile.department_id).filter(x => x.publish_on >= today()).slice(0,3);
+  const list = (arr, render, empty) => arr.length ? arr.map(render).join("") : '<li class="bos-icerik">' + empty + '</li>';
+  main.innerHTML = '<div class="dashboard-welcome"><span class="eyebrow">TAKIM ÖZETİ</span><h2>Merhaba, ' + esc(data.profile.full_name) + '</h2><p>' +
+    (admin() ? "Tüm takımın güncel durumu." : esc(deptName(data.profile.department_id)) + " departmanının güncel durumu.") + '</p></div><div class="dashboard-grid">' +
+    '<section class="dashboard-panel"><span class="eyebrow">' + (member() ? "GÖREVLERİM" : captain() ? "DEPARTMAN GÖREVLERİ" : "YAKLAŞAN GÖREVLER") + '</span><ul>' +
+    list(tasks.slice(0,3), t => '<li><strong>' + esc(t.title) + '</strong><span>' + esc(personName(t.assignee_id)) + ' · ' + esc(deptName(t.department_id)) + ' · ' + dateText(t.due_on,"Süresiz") + '</span></li>', "Bekleyen görev yok.") +
+    '</ul><a class="dashboard-more" href="gorevler.html">Görevleri aç ↗</a></section>' +
+    '<section class="dashboard-panel"><span class="eyebrow">YAKLAŞAN ETKİNLİKLER</span><ul>' +
+    list(events, x => '<li><strong>' + esc(x.title) + '</strong><span>' + dateText(x.starts_on) + (x.ends_on !== x.starts_on ? ' – ' + dateText(x.ends_on) : '') + ' · ' + esc(x.location || "Yer belirtilmedi") + '</span></li>', "Yaklaşan etkinlik yok.") +
+    '</ul><a class="dashboard-more" href="etkinlikler.html">Etkinlikleri aç ↗</a></section>' +
+    '<section class="dashboard-panel"><span class="eyebrow">YAKLAŞAN DUYURULAR</span><ul>' +
+    list(notices, x => '<li><strong>' + esc(x.title) + '</strong><span>' + dateText(x.publish_on) + ' · ' + esc(x.department_id ? deptName(x.department_id) : "Tüm departmanlar") + '</span></li>', "Yaklaşan duyuru yok.") +
+    '</ul><a class="dashboard-more" href="duyurular.html">Duyuruları aç ↗</a></section></div>';
+}
+function taskForm(existing = null) {
+  const slot = $("#taskFormSlot"), depts = captain() ? data.departments.filter(d => d.id === data.profile.department_id) : data.departments;
+  slot.innerHTML = '<section class="kart"><h3>' + (existing ? "Görevi düzenle" : "Yeni görev ver") + '</h3><form id="taskForm"><input type="hidden" name="id">' +
+    '<label>Görev adı<input name="title" required></label><label>Departman<select name="department_id" required></select></label><label>Üye<select name="assignee_id" required></select></label>' +
+    '<label>Başlangıç tarihi<input type="date" name="starts_on" required></label><label>Son tarih<input type="date" name="due_on"></label>' +
+    (admin() ? '<label>Durum<select name="status"><option>Bekliyor</option><option>Devam ediyor</option><option>Tamamlandı</option></select></label>' : '') +
+    '<div class="form-islemleri"><button>Kaydet</button><button type="button" id="cancelTask" class="buton-ikincil" ' + (existing ? '' : 'hidden') + '>Vazgeç</button></div></form></section>';
+  const f = $("#taskForm"), dep = f.elements.department_id, person = f.elements.assignee_id;
+  dep.innerHTML = depts.map(d => '<option value="' + esc(d.id) + '">' + esc(d.name) + '</option>').join("");
+  const fill = () => {
+    const ps = data.people.filter(p => p.department_id === dep.value && ["member","captain"].includes(p.role));
+    person.innerHTML = ps.map(p => '<option value="' + esc(p.id) + '">' + esc(p.full_name) + '</option>').join("");
+  };
+  dep.onchange = fill; fill();
+  if (existing) {
+    f.elements.id.value = existing.id; f.elements.title.value = existing.title; dep.value = existing.department_id; fill();
+    person.value = existing.assignee_id || ""; f.elements.starts_on.value = existing.starts_on;
+    f.elements.due_on.value = existing.due_on || ""; if (f.elements.status) f.elements.status.value = existing.status;
+  } else f.elements.starts_on.value = today();
+  $("#cancelTask").onclick = renderTasks;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const id = f.elements.id.value, payload = { title:f.elements.title.value.trim(), department_id:dep.value, assignee_id:person.value, starts_on:f.elements.starts_on.value || today(), due_on:f.elements.due_on.value || null };
+    if (admin()) payload.status = f.elements.status.value;
+    const result = id ? await db.from("tasks").update(payload).eq("id",id) : await db.from("tasks").insert({ ...payload, status:payload.status || "Bekliyor", created_by:data.user.id });
+    if (result.error) { message("Görev kaydedilemedi: " + result.error.message,true); return; }
+    await loadData(); renderTasks(); message("Görev kaydedildi.");
+  };
+}
+function renderTasks() {
+  const own = data.tasks.filter(t => t.assignee_id === data.user.id);
+  const other = data.tasks.filter(t => t.department_id === data.profile.department_id && t.assignee_id !== data.user.id);
+  const list = admin() ? data.tasks : captain() ? data.tasks.filter(t => t.department_id === data.profile.department_id) : own;
+  main.innerHTML = '<h2>Görevler</h2><p>' + (admin() ? "Bütün departmanların görevleri." : captain() ? esc(deptName(data.profile.department_id)) + " departmanının görevleri." : "Kendi görevlerin ve departmanındaki diğer görevler.") + '</p>' +
+    '<p id="appMessage" role="status"></p><section id="taskFormSlot"></section>' +
+    (member() ? '<section class="gorev-bolumu"><h3>Görevlerim</h3><div id="ownTasks">' + table(own,{changeStatus:true}) + '</div><h3>' + esc(deptName(data.profile.department_id)) + ' departmanındaki diğer görevler</h3>' + table(other) + '</section>' : '<div id="taskTable">' + table(list,{manage:admin()}) + '</div>');
+  if (admin() || captain()) taskForm();
+  $("#taskTable")?.addEventListener("click", async e => {
+    const edit = e.target.closest("[data-edit-task]"), del = e.target.closest("[data-delete-task]");
+    if (edit) { const item = data.tasks.find(t => t.id === edit.dataset.editTask); if (item) taskForm(item); }
+    if (del) {
+      const item = data.tasks.find(t => t.id === del.dataset.deleteTask);
+      if (!item || !confirm("Bu görev silinsin mi?")) return;
+      const r = await db.from("tasks").delete().eq("id",item.id);
+      if (r.error) { message("Görev silinemedi: " + r.error.message,true); return; }
+      await loadData(); renderTasks(); message("Görev silindi.");
+    }
+  });
+  $("#ownTasks")?.addEventListener("change", async e => {
+    const select = e.target.closest("[data-status]"); if (!select) return;
+    const r = await db.from("tasks").update({status:select.value}).eq("id",select.dataset.status);
+    if (r.error) { message("Durum değiştirilemedi: " + r.error.message,true); return; }
+    await loadData(); renderTasks();
+  });
+}
+function renderDepartments() {
+  main.innerHTML = '<h2>Departmanlar</h2><p>Takım departmanları ve üyeleri.</p>' +
+    (admin() ? '<section class="kart"><form id="deptForm"><label>Departman adı<input name="name" required></label><button>Departman ekle</button></form></section>' : '') +
+    '<p id="appMessage" role="status"></p><ul id="departmanListesi">' + data.departments.map(d => {
+      const ps = data.people.filter(p => p.department_id === d.id), cs = ps.filter(p => p.role === "captain").map(p => esc(p.full_name)), ms = ps.filter(p => p.role === "member").map(p => esc(p.full_name));
+      return '<li class="kart"><strong>' + esc(d.name) + '</strong><p>Yan kaptan: ' + (cs.join(", ") || "Atanmamış") + '</p><p>Üyeler: ' + (ms.join(", ") || (admin() ? "Henüz üye yok" : "Üye listesi yönetici erişiminde")) + '</p>' +
+        (admin() ? '<button class="buton-ikincil" data-edit-dept="' + esc(d.id) + '">Adını düzenle</button> <button class="buton-sil" data-delete-dept="' + esc(d.id) + '">Sil</button>' : '') + '</li>';
+    }).join("") + '</ul>';
+  $("#deptForm")?.addEventListener("submit", async e => {
+    e.preventDefault(); const r = await db.from("departments").insert({name:e.currentTarget.elements.name.value.trim()});
+    if (r.error) { message("Departman eklenemedi: " + r.error.message,true); return; }
+    await loadData(); renderDepartments(); message("Departman eklendi.");
+  });
+  $("#departmanListesi").addEventListener("click", async e => {
+    const edit = e.target.closest("[data-edit-dept]"), del = e.target.closest("[data-delete-dept]");
+    if (edit) {
+      const d = data.departments.find(x => x.id === edit.dataset.editDept), name = prompt("Yeni departman adı:",d?.name || "");
+      if (!d || !name?.trim()) return;
+      const r = await db.from("departments").update({name:name.trim()}).eq("id",d.id);
+      if (r.error) { message("Ad değiştirilemedi: " + r.error.message,true); return; }
+      await loadData(); renderDepartments(); message("Departman adı güncellendi.");
+    }
+    if (del) {
+      const d = data.departments.find(x => x.id === del.dataset.deleteDept);
+      if (!d || !confirm(d.name + " silinsin mi? Kullanılıyorsa silinemez.")) return;
+      const r = await db.from("departments").delete().eq("id",d.id);
+      if (r.error) { message("Departman silinemedi: " + r.error.message,true); return; }
+      await loadData(); renderDepartments(); message("Departman silindi.");
+    }
+  });
+}
+async function manageMember(body) {
+  const result = await db.functions.invoke("manage-team-member",{body});
+  if (result.error) {
+    let text = result.error.message;
+    try { const details = await result.error.context?.json(); if (details?.error) text = details.error; } catch {}
+    throw new Error(text);
   }
- }
- const statusListener=container=>container?.querySelectorAll('[data-durum]').forEach(s=>s.onchange=()=>{const list=gorevOku();const g=list.find(x=>String(x.id)===s.dataset.durum);if(g){g.durum=s.value;yaz('takimGorevleri',list);}});
- statusListener(document.querySelector('#kendiGorevTablo'));
-}function departmanlarKur() {
- const yonetebilir = yetki.rol === 'ana';
- ana.innerHTML = `<h2>Departmanlar</h2>
-  <p>Tüm departmanları ve bu departmanlardaki üyeleri görüntüleyebilirsin.</p>
-  ${yonetebilir ? `<section class="kart"><form id="departmanForm"><label>Departman adı<input name="ad" required></label><label>Yan kaptan<select name="kaptan"><option value="">Henüz atama yapma</option></select></label><button>Departman ekle</button></form></section>` : ''}
-  <ul id="departmanListesi"></ul>`;
- if (yonetebilir) {
-  const form = document.querySelector('#departmanForm');
-  const kaptan = form.kaptan;
-  kaptan.innerHTML = '<option value="">Henüz atama yapma</option>' + uyeOku().filter(u => u.rol === 'uye').map(u => `<option value="${u.kullanici}">${guvenli(u.ad)}</option>`).join('');
-  form.onsubmit = e => {
-   e.preventDefault();
-   const ad = form.ad.value.trim();
-   const ds = departmanOku();
-   if (!ad || ds.some(x => x.toLowerCase() === ad.toLowerCase())) return;
-   ds.push(ad);
-   yaz('takimDepartmanlari', ds);
-   if (kaptan.value) {
-    const us = uyeOku();
-    const k = us.find(u => u.kullanici === kaptan.value);
-    if (k) { k.rol = 'yan'; k.departman = ad; yaz('takimUyeleri', us); }
-   }
-   departmanlarKur();
-  };
- }
- document.querySelector('#departmanListesi').innerHTML = departmanOku().map(d => {
-  const kisiler = uyeOku().filter(u => u.departman === d);
-  const kaptanlar = kisiler.filter(u => u.rol === 'yan').map(u => guvenli(u.ad));
-  const uyeler = kisiler.filter(u => u.rol === 'uye').map(u => guvenli(u.ad));
-  return `<li class="kart"><strong>${guvenli(d)}</strong><p>Yan kaptan: ${kaptanlar.join(', ') || 'Atanmamış'}</p><p>Üyeler: ${uyeler.join(', ') || 'Henüz üye yok'}</p></li>`;
- }).join('');
+  if (result.data?.error) throw new Error(result.data.error);
 }
-function uyelerKur() {
- const yonetebilir = yetki.rol === 'ana';
- ana.innerHTML = `<h2>Üyeler ve kaptanlar</h2>
-  <p>Üyeleri, kaptanları ve bağlı oldukları departmanları buradan yönetebilirsin.</p>
-  ${yonetebilir ? `<section class="kart"><h3 id="uyeFormBaslik">Yeni kullanıcı ekle</h3><form id="uyeForm"><input type="hidden" name="eskiKullanici"><label>Ad soyad<input name="ad" required></label><label>Kullanıcı adı<input name="kullanici" required></label><label>Şifre<input name="sifre" placeholder="Üye için geçici şifre" required></label><label>Rol<select name="rol"><option value="uye">Üye</option><option value="yan">Yan kaptan</option></select></label><label>Departman<select name="departman" required></select></label><div class="uye-form-islemleri"><button id="uyeKaydet">Kullanıcı ekle</button><button type="button" id="uyeVazgec" class="buton-ikincil" hidden>Vazgeç</button></div></form><p id="uyeMesaji" role="status"></p></section>` : ''}
-  <div class="kart"><table><thead><tr><th>Ad</th><th>Kullanıcı adı</th><th>Rol</th><th>Departman</th>${yonetebilir ? '<th>İşlem</th>' : ''}</tr></thead><tbody id="uyeTablo"></tbody></table></div>`;
- const tablo=document.querySelector('#uyeTablo');
- const liste=uyeOku();
- tablo.innerHTML=liste.map(u=>{
-  const yonetici=u.rol==='ana';
-  const islemler=yonetebilir&&!yonetici?`<td class="islem-hucre"><button type="button" class="buton-ikincil" data-uye-duzenle="${guvenli(u.kullanici)}">Düzenle</button><button type="button" class="buton-sil" data-uye-sil="${guvenli(u.kullanici)}">Sil</button></td>`:yonetebilir?'<td>Yönetici hesabı</td>':'';
-  return `<tr><td>${guvenli(u.ad)}</td><td>${guvenli(u.kullanici)}</td><td><span class="rozet">${yonetici?'Ana Kaptan':u.rol==='yan'?'Yan Kaptan':'Üye'}</span></td><td>${guvenli(u.departman)}</td>${islemler}</tr>`;
- }).join('')||`<tr><td colspan="${yonetebilir?5:4}">Henüz üye eklenmemiş.</td></tr>`;
- if(!yonetebilir)return;
- const f=document.querySelector('#uyeForm');
- f.elements.departman.innerHTML=departmanOku().map(d=>`<option value="${guvenli(d)}">${guvenli(d)}</option>`).join('');
- const resetForm=()=>{f.reset();f.elements.eskiKullanici.value='';f.elements.sifre.required=true;f.elements.sifre.placeholder='Üye için geçici şifre';document.querySelector('#uyeFormBaslik').textContent='Yeni kullanıcı ekle';document.querySelector('#uyeKaydet').textContent='Kullanıcı ekle';document.querySelector('#uyeVazgec').hidden=true;document.querySelector('#uyeMesaji').textContent='';};
- f.onsubmit=e=>{
-  e.preventDefault();
-  const us=uyeOku();
-  const eskiKullanici=f.elements.eskiKullanici.value;
-  const eski=eskiKullanici?us.find(u=>u.kullanici===eskiKullanici):null;
-  const kullanici=f.elements.kullanici.value.trim();
-  if(!kullanici||us.some(u=>u.kullanici.toLowerCase()===kullanici.toLowerCase()&&u!==eski)){document.querySelector('#uyeMesaji').textContent='Bu kullanıcı adı zaten kullanılıyor.';return;}
-  const eskiAd=eski?.ad;
-  const kayit={ad:f.elements.ad.value.trim(),kullanici,sifre:f.elements.sifre.value||(eski?.sifre||''),rol:f.elements.rol.value,departman:f.elements.departman.value};
-  if(eski)Object.assign(eski,kayit);else us.push(kayit);
-  yaz('takimUyeleri',us);
-  if(eski&&eskiAd!==kayit.ad){const gorevler=gorevOku().map(g=>g.kisi===eskiAd?{...g,kisi:kayit.ad}:g);yaz('takimGorevleri',gorevler);}
-  uyelerKur();
- };
- document.querySelector('#uyeVazgec').onclick=resetForm;
- tablo.querySelectorAll('[data-uye-duzenle]').forEach(b=>b.onclick=()=>{
-  const u=uyeOku().find(x=>x.kullanici===b.dataset.uyeDuzenle);if(!u)return;
-  f.elements.eskiKullanici.value=u.kullanici;f.elements.ad.value=u.ad;f.elements.kullanici.value=u.kullanici;f.elements.sifre.value='';f.elements.sifre.required=false;f.elements.sifre.placeholder='Boş bırakırsan mevcut şifre korunur';f.elements.rol.value=u.rol;f.elements.departman.value=u.departman;
-  document.querySelector('#uyeFormBaslik').textContent='Üye bilgilerini düzenle';document.querySelector('#uyeKaydet').textContent='Değişiklikleri kaydet';document.querySelector('#uyeVazgec').hidden=false;f.scrollIntoView({behavior:'smooth',block:'center'});
- });
- tablo.querySelectorAll('[data-uye-sil]').forEach(b=>b.onclick=()=>{
-  const silinecek=uyeOku().find(u=>u.kullanici===b.dataset.uyeSil);if(!silinecek||silinecek.rol==='ana')return;
-  if(!confirm(`${silinecek.ad} silinsin mi? Bu üyeye atanmış görevler “Atanmamış” olarak korunur.`))return;
-  yaz('takimUyeleri',uyeOku().filter(u=>u.kullanici!==silinecek.kullanici));
-  yaz('takimGorevleri',gorevOku().map(g=>g.kisi===silinecek.ad?{...g,kisi:'Atanmamış'}:g));
-  uyelerKur();
- });
-}function guvenli(metin){return String(metin).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function icerikKur(tur) {
- const duyuru=tur==='duyuru';
- const ad=duyuru?'duyuru':'etkinlik';
- const baslik=duyuru?'Duyurular':'Etkinlikler';
- const okuListe=duyuru?duyuruOku:etkinlikOku;
- const key=duyuru?'takimDuyurulari':'takimEtkinlikleri';
- const yonetebilir=yetki.rol==='ana'||yetki.rol==='yan';
- let liste=okuListe();
- if(yetki.rol==='yan'||yetki.rol==='uye')liste=liste.filter(x=>x.departman==='Tüm departmanlar'||x.departman===yetki.departman);
- const tarihAlanlari=duyuru?'<label>Tarih<input name="tarih" type="date" required></label>':'<label>Başlangıç tarihi<input name="baslangicTarihi" type="date" required></label><label>Bitiş tarihi<input name="bitisTarihi" type="date" required></label>';
- const etkinlikEkAlanlari=duyuru?'':'<label>Yer<input name="yer" required></label><label>Saat<input name="saat" type="time"></label>';
- ana.innerHTML=`<h2>${baslik}</h2><p id="icerikMesaji" role="status"></p>${yonetebilir?`<section class="kart"><h3 id="formBaslik">Yeni ${ad} ekle</h3><form id="icerikForm"><input type="hidden" name="id"><label>Başlık<input name="baslik" required maxlength="100"></label>${duyuru?'<label>Duyuru metni<textarea name="metin" required rows="4"></textarea></label>':'<label>Açıklama<textarea name="aciklama" rows="3"></textarea></label>'}${etkinlikEkAlanlari}${tarihAlanlari}<label>Departman<select name="departman" required></select></label><div class="form-islemleri"><button type="submit">${ad} kaydet</button><button type="reset" id="formTemizle" class="buton-ikincil">Formu temizle</button></div></form></section>`:''}<section><h3>Paylaşılan ${duyuru?'duyurular':'etkinlikler'}</h3><div id="icerikListe"></div></section>`;
- if(yonetebilir){
-  const form=document.querySelector('#icerikForm');
-  const departmanlar=yetki.rol==='ana'?['Tüm departmanlar',...departmanOku()]:[yetki.departman];
-  form.elements.departman.innerHTML=departmanlar.map(d=>`<option value="${guvenli(d)}">${guvenli(d)}</option>`).join('');
-  if(!duyuru){form.elements.baslangicTarihi.value=bugunISO();form.elements.bitisTarihi.value=bugunISO();}
-  form.onsubmit=e=>{
-   e.preventDefault();const all=okuListe();const id=form.elements.id.value;
-   const kayit={id:id?Number(id):Date.now(),baslik:form.elements.baslik.value.trim(),departman:form.elements.departman.value};
-   if(duyuru){kayit.tarih=form.elements.tarih.value;kayit.metin=form.elements.metin.value.trim();}
-   else{kayit.baslangicTarihi=form.elements.baslangicTarihi.value;kayit.bitisTarihi=form.elements.bitisTarihi.value;kayit.tarih=kayit.baslangicTarihi;kayit.aciklama=form.elements.aciklama.value.trim();kayit.yer=form.elements.yer.value.trim();kayit.saat=form.elements.saat.value;
-    if(kayit.bitisTarihi<kayit.baslangicTarihi){document.querySelector('#icerikMesaji').textContent='Bitiş tarihi başlangıç tarihinden önce olamaz.';return;}
-   }
-   if(yetki.rol==='yan'&&kayit.departman!==yetki.departman){document.querySelector('#icerikMesaji').textContent='Yalnızca kendi departmanına içerik ekleyebilirsin.';return;}
-   const index=all.findIndex(x=>String(x.id)===String(id));if(index<0)all.push(kayit);else all[index]=kayit;
-   yaz(key,all);icerikKur(tur);
+function renderMembers() {
+  if (!admin()) { main.innerHTML = "<h2>Bu sayfaya yalnızca ana kaptan erişebilir.</h2>"; return; }
+  main.innerHTML = '<h2>Üyeler ve kaptanlar</h2><p>Yeni üyeye e-posta daveti gider; üye kendi şifresini belirler.</p>' +
+    '<section class="kart"><h3 id="memberTitle">Yeni kullanıcı davet et</h3><form id="memberForm"><input name="id" type="hidden">' +
+    '<label>Ad soyad<input name="full_name" required></label><label>Kullanıcı adı<input name="username"></label><label>E-posta<input name="email" type="email" required></label>' +
+    '<label>Rol<select name="role"><option value="member">Üye</option><option value="captain">Yan kaptan</option></select></label><label>Departman<select name="department_id" required></select></label>' +
+    '<div class="uye-form-islemleri"><button id="memberSave">Davet gönder</button><button type="button" class="buton-ikincil" id="memberCancel" hidden>Vazgeç</button></div></form><p id="memberMsg" role="status"></p></section>' +
+    '<div class="kart"><table><thead><tr><th>Ad</th><th>Kullanıcı adı</th><th>Rol</th><th>Departman</th><th>İşlem</th></tr></thead><tbody id="memberRows"></tbody></table></div>';
+  const f = $("#memberForm");
+  f.elements.department_id.innerHTML = data.departments.map(d => '<option value="' + esc(d.id) + '">' + esc(d.name) + '</option>').join("");
+  $("#memberRows").innerHTML = data.people.map(p => '<tr><td>' + esc(p.full_name) + '</td><td>' + esc(p.username || "—") + '</td><td><span class="rozet">' + esc(roleNames[p.role] || "Beklemede") + '</span></td><td>' + esc(deptName(p.department_id)) + '</td><td class="islem-hucre">' +
+    (p.role === "admin" ? "Yönetici hesabı" : '<button class="buton-ikincil" data-edit-member="' + esc(p.id) + '">Düzenle</button> <button class="buton-sil" data-delete-member="' + esc(p.id) + '">Sil</button>') + '</td></tr>').join("") || '<tr><td colspan="5">Henüz üye eklenmemiş.</td></tr>';
+  const reset = () => { f.reset(); f.elements.id.value=""; f.elements.email.disabled=false; f.elements.email.required=true; $("#memberTitle").textContent="Yeni kullanıcı davet et"; $("#memberSave").textContent="Davet gönder"; $("#memberCancel").hidden=true; };
+  $("#memberCancel").onclick = reset;
+  f.onsubmit = async e => {
+    e.preventDefault(); const id=f.elements.id.value;
+    const body = {action:id ? "update" : "invite", id:id || undefined, full_name:f.elements.full_name.value.trim(), username:f.elements.username.value.trim() || null, role:f.elements.role.value, department_id:f.elements.department_id.value, email:id ? undefined : f.elements.email.value.trim(), redirect_to:new URL("set-password.html",location.href).toString()};
+    $("#memberSave").disabled=true;
+    try { await manageMember(body); await loadData(); renderMembers(); message(id ? "Üye güncellendi." : "Davet e-postası gönderildi."); }
+    catch (err) { $("#memberMsg").textContent="İşlem yapılamadı: " + err.message; }
+    finally { if ($("#memberSave")) $("#memberSave").disabled=false; }
   };
-  document.querySelector('#formTemizle').onclick=()=>setTimeout(()=>{form.elements.id.value='';document.querySelector('#formBaslik').textContent=`Yeni ${ad} ekle`;if(!duyuru){form.elements.baslangicTarihi.value=bugunISO();form.elements.bitisTarihi.value=bugunISO();}},0);
- }
- const sirali=[...liste].sort((a,b)=>duyuru?(a.tarih||'').localeCompare(b.tarih||''):etkinlikBaslangici(a).localeCompare(etkinlikBaslangici(b)));
- const alan=document.querySelector('#icerikListe');
- alan.innerHTML=sirali.length?sirali.map(x=>`<article><h4>${guvenli(x.baslik)}</h4>${duyuru?`<p>${guvenli(x.metin)}</p>`:`<p>${guvenli(x.aciklama||'')}</p><p>Yer: ${guvenli(x.yer||'Belirtilmedi')}${x.saat?' · Saat: '+guvenli(x.saat):''}</p>`}<p>Departman: ${guvenli(x.departman)} · ${duyuru?'Tarih: '+tarihiGoster(x.tarih):'Tarih: '+tarihiGoster(etkinlikBaslangici(x))+' – '+tarihiGoster(etkinlikBitisi(x))}</p>${yonetebilir?`<button type="button" data-icerik-duzenle="${guvenli(x.id)}">Düzenle</button> <button type="button" class="buton-sil" data-icerik-sil="${guvenli(x.id)}">Sil</button>`:''}</article>`).join(''):'<p>Henüz içerik eklenmemiş.</p>';
- if(yonetebilir){
-  alan.querySelectorAll('[data-icerik-duzenle]').forEach(b=>b.onclick=()=>{const x=okuListe().find(item=>String(item.id)===b.dataset.icerikDuzenle);if(!x)return;const form=document.querySelector('#icerikForm');form.elements.id.value=x.id;form.elements.baslik.value=x.baslik;form.elements.departman.value=x.departman;if(duyuru){form.elements.tarih.value=x.tarih;form.elements.metin.value=x.metin||'';}else{form.elements.baslangicTarihi.value=etkinlikBaslangici(x);form.elements.bitisTarihi.value=etkinlikBitisi(x);form.elements.aciklama.value=x.aciklama||'';form.elements.yer.value=x.yer||'';form.elements.saat.value=x.saat||'';}document.querySelector('#formBaslik').textContent=`${ad} düzenle`;});
-  alan.querySelectorAll('[data-icerik-sil]').forEach(b=>b.onclick=()=>{if(!confirm(`Bu ${ad} silinsin mi?`))return;yaz(key,okuListe().filter(x=>String(x.id)!==b.dataset.icerikSil));icerikKur(tur);});
- }
+  $("#memberRows").addEventListener("click", async e => {
+    const edit=e.target.closest("[data-edit-member]"), del=e.target.closest("[data-delete-member]");
+    if (edit) {
+      const p=data.people.find(x=>x.id===edit.dataset.editMember); if(!p)return;
+      f.elements.id.value=p.id; f.elements.full_name.value=p.full_name; f.elements.username.value=p.username || ""; f.elements.role.value=p.role; f.elements.department_id.value=p.department_id || "";
+      f.elements.email.value=""; f.elements.email.disabled=true; f.elements.email.required=false; $("#memberTitle").textContent="Üye bilgilerini düzenle"; $("#memberSave").textContent="Değişiklikleri kaydet"; $("#memberCancel").hidden=false;
+      f.scrollIntoView({behavior:"smooth",block:"center"});
+    }
+    if (del) {
+      const p=data.people.find(x=>x.id===del.dataset.deleteMember); if(!p || !confirm(p.full_name+" hesabı silinsin mi?"))return;
+      try { await manageMember({action:"delete",id:p.id}); await loadData(); renderMembers(); message("Üye silindi."); }
+      catch(err) { message("Üye silinemedi: "+err.message,true); }
+    }
+  });
 }
-if (sayfa === 'giris.html') girisKur();
-
-
-
-
-
-
-
-
-
-
-
-
-
+function renderContent(kind) {
+  const notice = kind === "announcement", tableName = notice ? "announcements" : "events", items = notice ? data.announcements : data.events;
+  const canWrite = admin() || captain();
+  const depts = captain() ? data.departments.filter(d=>d.id===data.profile.department_id) : data.departments;
+  main.innerHTML = '<h2>' + (notice ? "Duyurular" : "Etkinlikler") + '</h2><p id="appMessage" role="status"></p>' +
+    (canWrite ? '<section class="kart"><h3 id="contentTitle">Yeni ' + (notice ? "duyuru" : "etkinlik") + ' ekle</h3><form id="contentForm"><input name="id" type="hidden">' +
+      '<label>Başlık<input name="title" required></label>' +
+      (notice ? '<label>Duyuru metni<textarea name="body" required rows="4"></textarea></label><label>Tarih<input name="publish_on" type="date" required></label>' :
+        '<label>Açıklama<textarea name="description" rows="3"></textarea></label><label>Yer<input name="location"></label><label>Saat<input name="starts_at" type="time"></label><label>Başlangıç tarihi<input name="starts_on" type="date" required></label><label>Bitiş tarihi<input name="ends_on" type="date" required></label>') +
+      '<label>Departman<select name="department_id" required></select></label><div class="form-islemleri"><button>Kaydet</button><button type="button" id="cancelContent" class="buton-ikincil" hidden>Vazgeç</button></div></form></section>' : '') +
+    '<section><h3>Paylaşılan ' + (notice ? "duyurular" : "etkinlikler") + '</h3><div id="contentList"></div></section>';
+  const f=$("#contentForm");
+  if(f) {
+    f.elements.department_id.innerHTML=(admin()?'<option value="">Tüm departmanlar</option>':"")+depts.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.name)+'</option>').join("");
+    if(notice)f.elements.publish_on.value=today(); else {f.elements.starts_on.value=today();f.elements.ends_on.value=today();}
+    const reset=()=>{f.reset();f.elements.id.value="";$("#contentTitle").textContent="Yeni "+(notice?"duyuru":"etkinlik")+" ekle";$("#cancelContent").hidden=true;if(notice)f.elements.publish_on.value=today();else{f.elements.starts_on.value=today();f.elements.ends_on.value=today();}};
+    $("#cancelContent").onclick=reset;
+    f.onsubmit=async e=>{
+      e.preventDefault();const id=f.elements.id.value, dep=f.elements.department_id.value || null;let payload;
+      if(notice)payload={title:f.elements.title.value.trim(),body:f.elements.body.value.trim(),department_id:dep,publish_on:f.elements.publish_on.value};
+      else {if(f.elements.ends_on.value<f.elements.starts_on.value){message("Bitiş tarihi başlangıçtan önce olamaz.",true);return;}
+        payload={title:f.elements.title.value.trim(),description:f.elements.description.value.trim(),location:f.elements.location.value.trim(),starts_at:f.elements.starts_at.value||null,starts_on:f.elements.starts_on.value,ends_on:f.elements.ends_on.value,department_id:dep};}
+      const r=id?await db.from(tableName).update(payload).eq("id",id):await db.from(tableName).insert({...payload,created_by:data.user.id});
+      if(r.error){message("Kaydedilemedi: "+r.error.message,true);return;}
+      await loadData();renderContent(kind);message("Kaydedildi.");
+    };
+  }
+  const sorted=[...items].sort((a,b)=>(notice?a.publish_on:a.starts_on).localeCompare(notice?b.publish_on:b.starts_on));
+  $("#contentList").innerHTML=sorted.length?sorted.map(x=>{
+    const editable=admin()||(captain()&&x.department_id===data.profile.department_id), dep=x.department_id?deptName(x.department_id):"Tüm departmanlar";
+    const details=notice?'<p>'+esc(x.body)+'</p><p>Departman: '+esc(dep)+' · Tarih: '+dateText(x.publish_on)+'</p>':
+      '<p>'+esc(x.description||"")+'</p><p>Yer: '+esc(x.location||"Belirtilmedi")+(x.starts_at?" · Saat: "+esc(String(x.starts_at).slice(0,5)):"")+'</p><p>Departman: '+esc(dep)+' · '+dateText(x.starts_on)+' – '+dateText(x.ends_on)+'</p>';
+    return '<article><h4>'+esc(x.title)+'</h4>'+details+(editable?'<button class="buton-ikincil" data-edit-content="'+esc(x.id)+'">Düzenle</button> <button class="buton-sil" data-delete-content="'+esc(x.id)+'">Sil</button>':"")+'</article>';
+  }).join(""):"<p>Henüz içerik eklenmemiş.</p>";
+  $("#contentList").addEventListener("click",async e=>{
+    const edit=e.target.closest("[data-edit-content]"),del=e.target.closest("[data-delete-content]");
+    if(edit&&f){const x=items.find(i=>i.id===edit.dataset.editContent);if(!x)return;f.elements.id.value=x.id;f.elements.title.value=x.title;f.elements.department_id.value=x.department_id||"";
+      if(notice){f.elements.body.value=x.body;f.elements.publish_on.value=x.publish_on;}else{f.elements.description.value=x.description||"";f.elements.location.value=x.location||"";f.elements.starts_at.value=x.starts_at||"";f.elements.starts_on.value=x.starts_on;f.elements.ends_on.value=x.ends_on;}
+      $("#contentTitle").textContent=(notice?"Duyuru":"Etkinlik")+" düzenle";$("#cancelContent").hidden=false;f.scrollIntoView({behavior:"smooth",block:"center"});}
+    if(del){const x=items.find(i=>i.id===del.dataset.deleteContent);if(!x||!confirm("Bu içerik silinsin mi?"))return;const r=await db.from(tableName).delete().eq("id",x.id);if(r.error){message("Silinemedi: "+r.error.message,true);return;}await loadData();renderContent(kind);message("Silindi.");}
+  });
+}
+async function init() {
+  if(page==="giris.html"){await loginPage();return;}
+  if(page==="set-password.html"){await passwordPage();return;}
+  if(page==="kaptan.html"||page==="uye.html"){location.replace("index.html");return;}
+  const {data:{session},error}=await db.auth.getSession();if(error)throw error;
+  if(!session){location.replace("giris.html");return;}
+  data.user=session.user;data.profile=await getProfile(session.user.id);
+  if(!data.profile||data.profile.role==="pending"){await db.auth.signOut();main.innerHTML='<h2>Hesap beklemede</h2><p>Yönetici hesabını henüz etkinleştirmedi.</p><a href="giris.html">Giriş sayfası</a>';return;}
+  await loadData();navSetup();
+  if(page==="index.html")dashboard();
+  else if(page==="gorevler.html")renderTasks();
+  else if(page==="departmanlar.html")renderDepartments();
+  else if(page==="uyeler.html")renderMembers();
+  else if(page==="duyurular.html")renderContent("announcement");
+  else if(page==="etkinlikler.html")renderContent("event");
+  else location.replace("index.html");
+}
+init().catch(e=>{if(main)main.innerHTML="<h2>Portal açılamadı</h2><p>Supabase bağlantısı kurulamadı: "+esc(e.message||e)+"</p><p>İnternet bağlantını ve proje ayarlarını kontrol et.</p>";});

@@ -300,3 +300,11 @@ a.dashboard-more:hover { color: #555; }
   .dashboard-grid { grid-template-columns: 1fr; }
   .form-islemleri { flex-wrap: wrap; }
 }
+
+/* İlk davet bağlantısında parola belirleme görünümü */
+body:has(#passwordForm) { display: flex; min-height: 100vh; flex-direction: column; justify-content: center; padding: 30px 0; }
+body:has(#passwordForm) header { width: min(500px, 100%); padding-top: 0; border-bottom: 0; }
+body:has(#passwordForm) main { width: min(500px, 100%); min-height: 0; margin: 0 auto; padding: 28px; border: 1px solid var(--line); background: var(--surface); }
+body:has(#passwordForm) footer { width: min(500px, 100%); border-top: 0; }
+#passwordForm { grid-template-columns: 1fr; }
+#appMessage.hata { color: #a33328; }
