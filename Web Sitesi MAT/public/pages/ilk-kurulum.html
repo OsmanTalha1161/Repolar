@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>İlk kurulum | Takım Yönetim Portalı</title>
+  <script type="module" src="../js/setup.js"></script>
+  <link rel="stylesheet" href="../css/index.css">
+</head>
+<body>
+  <header><h1>Takım Yönetim Portalı</h1><p>Yerel sunucuda ilk kurulum</p></header>
+  <main>
+    <h2>Yönetici hesabı oluştur</h2>
+    <p>Bu form yalnızca sunucunun kurulduğu bilgisayarda, ilk hesap için açılır. Şifreni kimseyle paylaşma.</p>
+    <form id="setupForm">
+      <label>Ad soyad<input name="full_name" autocomplete="name" required></label>
+      <label>Kullanıcı adı<input name="username" autocomplete="username" required></label>
+      <label>E-posta<input name="email" type="email" autocomplete="email" required></label>
+      <label>Şifre<input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label>Şifreyi tekrar gir<input name="confirmPassword" type="password" autocomplete="new-password" minlength="10" required></label>
+      <button type="submit">Yönetici hesabını oluştur</button>
+    </form>
+    <p id="setupMessage" role="status"></p>
+    <p><a href="giris.html">Giriş sayfasına dön</a></p>
+  </main>
+  <footer><p>Takım Yönetim Portalı</p></footer>
+</body>
+</html>

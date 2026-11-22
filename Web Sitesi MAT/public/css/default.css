@@ -308,3 +308,4 @@ body:has(#passwordForm) main { width: min(500px, 100%); min-height: 0; margin: 0
 body:has(#passwordForm) footer { width: min(500px, 100%); border-top: 0; }
 #passwordForm { grid-template-columns: 1fr; }
 #appMessage.hata { color: #a33328; }
+.invite-link { display: block; width: 100%; min-height: 76px; margin: 8px 0; padding: 10px; resize: vertical; overflow-wrap: anywhere; font: 13px/1.4 ui-monospace, Consolas, monospace; }
