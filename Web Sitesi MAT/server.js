@@ -252,9 +252,7 @@ function queryVisibleRows(table, user, search) {
     where.push("active=1");
   }
   if (["tasks"].includes(table) && user.role !== "admin") { where.push("department_id=?"); args.push(user.department_id); }
-  if (["announcements", "events"].includes(table) && user.role !== "admin") {
-    where.push("(department_id IS NULL OR department_id=?)"); args.push(user.department_id);
-  }
+  // Team announcements and events are visible to every authenticated user.
   let filters = {};
   try { filters = JSON.parse(search.get("eq") || "{}"); }
   catch { throw new HttpError(400, "Arama filtresi geçersiz."); }

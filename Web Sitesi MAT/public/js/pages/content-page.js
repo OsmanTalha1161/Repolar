@@ -17,6 +17,7 @@ function renderContent(kind) {
   if (form) {
     form.elements.department_id.innerHTML = (isAdmin() ? '<option value="">Tüm departmanlar</option>' : "") +
       departments.map(department => '<option value="' + esc(department.id) + '">' + esc(department.name) + "</option>").join("");
+    form.elements.department_id.required = !isAdmin();
     if (isAnnouncement) form.elements.publish_on.value = today();
     else {
       form.elements.starts_on.value = today();
