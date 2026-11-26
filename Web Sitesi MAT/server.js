@@ -46,6 +46,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS tasks (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
     department_id TEXT NOT NULL REFERENCES departments(id) ON DELETE RESTRICT,
     assignee_id TEXT REFERENCES profiles(id) ON DELETE SET NULL,
     starts_on TEXT NOT NULL,
@@ -89,6 +90,9 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS announcements_dept_date_idx ON announcements(department_id,publish_on);
   CREATE INDEX IF NOT EXISTS events_dept_start_idx ON events(department_id,starts_on);
 `);
+
+const taskColumns = db.prepare("PRAGMA table_info(tasks)").all().map(column => column.name);
+if (!taskColumns.includes("description")) db.exec("ALTER TABLE tasks ADD COLUMN description TEXT NOT NULL DEFAULT ''");
 
 const timestamp = () => new Date().toISOString();
 const hashToken = token => createHash("sha256").update(token).digest("hex");
@@ -223,7 +227,7 @@ function friendlyDatabaseError(error) {
 const TABLE_COLUMNS = {
   departments: ["id", "name", "created_at"],
   profiles: ["id", "full_name", "username", "role", "department_id", "created_at", "invite_pending"],
-  tasks: ["id", "title", "department_id", "assignee_id", "starts_on", "due_on", "status", "created_by", "created_at"],
+  tasks: ["id", "title", "description", "department_id", "assignee_id", "starts_on", "due_on", "status", "created_by", "created_at"],
   announcements: ["id", "title", "body", "department_id", "publish_on", "created_by", "created_at"],
   events: ["id", "title", "description", "location", "starts_on", "ends_on", "starts_at", "department_id", "created_by", "created_at"]
 };
@@ -245,8 +249,7 @@ function queryVisibleRows(table, user, search) {
   const where = [];
   const args = [];
   if (table === "profiles" && user.role !== "admin") {
-    if (user.department_id) { where.push("(id=? OR department_id=?)"); args.push(user.id, user.department_id); }
-    else { where.push("id=?"); args.push(user.id); }
+    where.push("active=1");
   }
   if (["tasks"].includes(table) && user.role !== "admin") { where.push("department_id=?"); args.push(user.department_id); }
   if (["announcements", "events"].includes(table) && user.role !== "admin") {
@@ -318,8 +321,8 @@ function insertData(table, body, user) {
     const starts = String(body.starts_on || new Date().toISOString().slice(0, 10));
     const due = body.due_on || null;
     const status = ["Bekliyor", "Devam ediyor", "Tamamlandı"].includes(body.status) ? body.status : "Bekliyor";
-    db.prepare("INSERT INTO tasks (id,title,department_id,assignee_id,starts_on,due_on,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run(randomUUID(), title, body.department_id, assignee, starts, due, status, user.id, timestamp());
+    db.prepare("INSERT INTO tasks (id,title,description,department_id,assignee_id,starts_on,due_on,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run(randomUUID(), title, String(body.description || ""), body.department_id, assignee, starts, due, status, user.id, timestamp());
     return;
   }
   if (["announcements", "events"].includes(table)) {
@@ -354,7 +357,14 @@ function updateData(table, body, search, user) {
     db.prepare("UPDATE departments SET name=? WHERE id=?").run(name, row.id); return;
   }
   if (table === "tasks") {
-    if (user.role === "member") {
+    if (body.claim === true) {
+      if (!["member", "captain"].includes(user.role) || Object.keys(body).some(key => key !== "claim")) throw new HttpError(403, "Bu görevi üstlenme iznin yok.");
+      if (row.assignee_id || row.status === "Tamamlandı") throw new HttpError(409, "Bu görev artık üstlenilemiyor.");
+      const claimed = db.prepare("UPDATE tasks SET assignee_id=? WHERE id=? AND assignee_id IS NULL AND status<>?").run(user.id, row.id, "Tamamlandı");
+      if (!claimed.changes) throw new HttpError(409, "Bu görev başka biri tarafından üstlenildi.");
+      return;
+    }
+    if (["member", "captain"].includes(user.role)) {
       if (row.assignee_id !== user.id || Object.keys(body).some(key => key !== "status") || !["Bekliyor", "Devam ediyor", "Tamamlandı"].includes(body.status)) throw new HttpError(403, "Yalnızca kendi görevinin durumunu değiştirebilirsin.");
       db.prepare("UPDATE tasks SET status=? WHERE id=?").run(body.status, row.id); return;
     }
@@ -366,8 +376,8 @@ function updateData(table, body, search, user) {
       if (!assignee || !assignee.active || assignee.department_id !== payload.department_id || !["member", "captain"].includes(assignee.role)) throw new HttpError(400, "Sorumlu kişi bu departmanda bulunamadı.");
     }
     const status = ["Bekliyor", "Devam ediyor", "Tamamlandı"].includes(payload.status) ? payload.status : row.status;
-    db.prepare("UPDATE tasks SET title=?,department_id=?,assignee_id=?,starts_on=?,due_on=?,status=? WHERE id=?")
-      .run(String(payload.title).trim(), payload.department_id, payload.assignee_id || null, payload.starts_on, payload.due_on || null, status, row.id); return;
+    db.prepare("UPDATE tasks SET title=?,description=?,department_id=?,assignee_id=?,starts_on=?,due_on=?,status=? WHERE id=?")
+      .run(String(payload.title).trim(), String(payload.description || ""), payload.department_id, payload.assignee_id || null, payload.starts_on, payload.due_on || null, status, row.id); return;
   }
   if (["announcements", "events"].includes(table)) {
     if (!(user.role === "admin" || (user.role === "captain" && row.department_id === user.department_id))) throw new HttpError(403, "Bu içeriği düzenleme iznin yok.");

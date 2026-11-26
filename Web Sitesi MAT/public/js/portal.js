@@ -6,6 +6,7 @@ const pageLoaders = {
   "index.html": () => import("./pages/dashboard-page.js"),
   "gorevler.html": () => import("./pages/tasks-page.js"),
   "departmanlar.html": () => import("./pages/departments-page.js"),
+  "takim-yonetimi.html": () => import("./pages/team-management-page.js"),
   "uyeler.html": () => import("./pages/members-page.js"),
   "duyurular.html": () => import("./pages/content-page.js").then(module => ({ init: () => module.init("announcement") })),
   "etkinlikler.html": () => import("./pages/content-page.js").then(module => ({ init: () => module.init("event") }))

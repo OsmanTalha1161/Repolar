@@ -1,15 +1,16 @@
 import { $, data, db, esc, isAdmin, loadData, main, message, startApp } from "../core.js";
 
 function renderDepartments() {
-  main.innerHTML = "<h2>Departmanlar</h2><p>Takım departmanları ve üyeleri.</p>" +
+  main.innerHTML = "<h2>Departmanlar</h2><p>Bir departmanı seçerek o departmandaki üyeleri ve görevleri açabilirsin.</p>" +
     (isAdmin() ? '<section class="kart"><form id="deptForm"><label>Departman adı<input name="name" required></label><button>Departman ekle</button></form></section>' : "") +
     '<p id="appMessage" role="status"></p><ul id="departmanListesi">' + data.departments.map(department => {
-      const people = data.people.filter(person => person.department_id === department.id);
+      const visible = isAdmin() || department.id === data.profile.department_id;
+      const people = visible ? data.people.filter(person => person.department_id === department.id && !person.invite_pending) : [];
       const captains = people.filter(person => person.role === "captain").map(person => esc(person.full_name));
       const members = people.filter(person => person.role === "member").map(person => esc(person.full_name));
-      return '<li class="kart"><strong>' + esc(department.name) + "</strong><p>Yan kaptan: " + (captains.join(", ") || "Atanmamış") + "</p><p>Üyeler: " +
-        (members.join(", ") || (isAdmin() ? "Henüz üye yok" : "Üye listesi yönetici erişiminde")) + "</p>" +
-        (isAdmin() ? '<button class="buton-ikincil" data-edit-dept="' + esc(department.id) + '">Adını düzenle</button> <button class="buton-sil" data-delete-dept="' + esc(department.id) + '">Sil</button>' : "") + "</li>";
+      return '<li class="kart"><strong>' + esc(department.name) + '</strong><p>Yan kaptan: ' + (visible ? (captains.join(", ") || "Atanmamış") : "Üye listesi erişiminde değil") + '</p><p>Üyeler: ' +
+        (visible ? (members.join(", ") || "Henüz üye yok") : "Üye listesi erişiminde değil") + '</p><a class="department-link" href="takim-yonetimi.html?departman=' + encodeURIComponent(department.id) + '">Departmanı aç ↗</a>' +
+        (isAdmin() ? '<div class="department-actions"><button class="buton-ikincil" data-edit-dept="' + esc(department.id) + '">Adını düzenle</button> <button class="buton-sil" data-delete-dept="' + esc(department.id) + '">Sil</button></div>' : "") + "</li>";
     }).join("") + "</ul>";
   $("#deptForm")?.addEventListener("submit", async event => {
     event.preventDefault();

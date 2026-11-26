@@ -6,13 +6,12 @@ function renderContent(kind) {
   const items = isAnnouncement ? data.announcements : data.events;
   const canWrite = isAdmin() || isCaptain();
   const departments = isCaptain() ? data.departments.filter(department => department.id === data.profile.department_id) : data.departments;
+  const formFields = isAnnouncement
+    ? '<div class="announcement-fields"><label>Başlık<input name="title" required></label><label>Tarih<input name="publish_on" type="date" required></label><label>Departman<select name="department_id" required></select></label><div class="form-islemleri announcement-actions"><button>Kaydet</button><button type="button" id="cancelContent" class="buton-ikincil" hidden>Vazgeç</button></div></div><label class="announcement-body">Duyuru metni<textarea name="body" required rows="7"></textarea></label>'
+    : '<label class="event-title">Başlık<input name="title" required></label><label class="event-department">Departman<select name="department_id" required></select></label><label class="event-description">Açıklama<textarea name="description" rows="4"></textarea></label><label class="event-location">Yer<input name="location"></label><label class="event-time">Saat<input name="starts_at" type="time"></label><label class="event-start">Başlangıç tarihi<input name="starts_on" type="date" required></label><label class="event-end">Bitiş tarihi<input name="ends_on" type="date" required></label><div class="form-islemleri event-actions"><button>Kaydet</button><button type="button" id="cancelContent" class="buton-ikincil" hidden>Vazgeç</button></div>';
+
   main.innerHTML = "<h2>" + (isAnnouncement ? "Duyurular" : "Etkinlikler") + '</h2><p id="appMessage" role="status"></p>' +
-    (canWrite ? '<section class="kart"><h3 id="contentTitle">Yeni ' + (isAnnouncement ? "duyuru" : "etkinlik") + '</h3><form id="contentForm"><input name="id" type="hidden">' +
-      '<label>Başlık<input name="title" required></label>' +
-      (isAnnouncement
-        ? '<label>Duyuru metni<textarea name="body" required rows="4"></textarea></label><label>Tarih<input name="publish_on" type="date" required></label>'
-        : '<label>Açıklama<textarea name="description" rows="3"></textarea></label><label>Yer<input name="location"></label><label>Saat<input name="starts_at" type="time"></label><label>Başlangıç tarihi<input name="starts_on" type="date" required></label><label>Bitiş tarihi<input name="ends_on" type="date" required></label>') +
-      '<label>Departman<select name="department_id" required></select></label><div class="form-islemleri"><button>Kaydet</button><button type="button" id="cancelContent" class="buton-ikincil" hidden>Vazgeç</button></div></form></section>' : "") +
+    (canWrite ? '<section class="kart"><h3 id="contentTitle">Yeni ' + (isAnnouncement ? "duyuru" : "etkinlik") + '</h3><form id="contentForm" class="' + (isAnnouncement ? "announcement-form" : "event-form") + '"><input name="id" type="hidden">' + formFields + '</form></section>' : "") +
     "<section><h3>Paylaşılan " + (isAnnouncement ? "duyurular" : "etkinlikler") + '</h3><div id="contentList"></div></section>';
   const form = $("#contentForm");
   if (form) {

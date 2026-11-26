@@ -309,3 +309,172 @@ body:has(#passwordForm) footer { width: min(500px, 100%); border-top: 0; }
 #passwordForm { grid-template-columns: 1fr; }
 #appMessage.hata { color: #a33328; }
 .invite-link { display: block; width: 100%; min-height: 76px; margin: 8px 0; padding: 10px; resize: vertical; overflow-wrap: anywhere; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+
+/* Departman ve üye yönetim ekranı */
+.department-link { display: inline-flex !important; min-height: 0 !important; padding: 5px 0 !important; border: 0 !important; background: transparent !important; color: var(--ink) !important; font-size: .8rem !important; font-weight: 700 !important; }
+.department-link:hover { transform: none !important; color: var(--muted) !important; }
+.department-actions { margin-top: 10px; }
+.management-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin: 0 0 25px; }
+.management-heading h2 { margin: 7px 0 8px; font: 600 clamp(2rem, 4vw, 3.4rem)/1 "Space Grotesk", sans-serif; letter-spacing: -.065em; }
+.management-heading p { margin: 0; color: var(--muted); }
+.eyebrow { color: var(--muted); font-size: .68rem; font-weight: 700; letter-spacing: .14em; }
+.department-filter { display: grid; width: min(260px, 38%); gap: 6px; flex: 0 0 auto; color: var(--muted); font-size: .74rem; font-weight: 700; }
+.management-layout { display: grid; grid-template-columns: minmax(220px, 285px) minmax(0, 1fr); min-height: 510px; border: 1px solid var(--line-strong); background: var(--surface); }
+.management-members { padding: 20px 14px; border-right: 1px solid var(--line); background: #e9eae7; }
+.management-section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+.member-count { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 50%; background: #d9dad6; font-size: .72rem; font-weight: 700; }
+#managementPeople { display: grid; gap: 6px; }
+button.management-person { display: flex; width: 100%; min-height: 60px; align-items: center; justify-content: flex-start; gap: 10px; padding: 10px; border-color: transparent; background: transparent; color: var(--ink); text-align: left; }
+button.management-person:hover, button.management-person.selected { transform: none; border-color: var(--line); background: var(--surface); color: var(--ink); }
+.person-avatar { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; background: #dfe0dc; font-size: .7rem; font-weight: 700; }
+.person-summary { display: grid; min-width: 0; gap: 2px; flex: 1; }
+.person-summary strong { overflow: hidden; font-size: .79rem; text-overflow: ellipsis; white-space: nowrap; }
+.person-summary small { color: var(--muted); font-size: .68rem; }
+.person-arrow { color: var(--muted); font-size: 1.3rem; }
+.management-detail { min-width: 0; padding: clamp(20px, 3vw, 34px); }
+.selected-person-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.selected-person-heading h3 { margin: 5px 0 3px; font-size: clamp(1.35rem, 2vw, 1.9rem); }
+.selected-person-heading p { margin: 0; color: var(--muted); font-size: .82rem; }
+.member-task-list { margin: 24px 0; }
+.member-task { margin: 10px 0; padding: 18px; border: 1px solid var(--line); background: #f6f6f4; }
+.member-task-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.member-task h4 { margin: 0 0 7px; font-size: 1.05rem; }
+.task-dates { margin: 0; color: var(--muted); font-size: .73rem; }
+.task-status { flex: 0 0 auto; padding: 5px 9px; background: #e5e6e2; font-size: .68rem; font-weight: 700; }
+.task-status.status-done { background: #dcebd2; }
+.task-status.status-active { background: #e9e1ca; }
+.member-task-description { margin: 15px 0 0; color: #4f514e; font-size: .86rem; white-space: pre-wrap; }
+.task-actions { display: flex; gap: 6px; margin-top: 12px; }
+.task-actions button { min-height: 34px; padding: 6px 10px; font-size: .7rem; }
+.management-task-form { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--line); }
+.management-task-form h3 { margin-bottom: 14px; }
+.management-task-form form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.management-task-form .form-wide { grid-column: 1 / -1; }
+.empty-panel, .empty-detail p { color: var(--muted); font-size: .84rem; }
+.empty-panel { padding: 10px; }
+.empty-detail { align-self: center; }
+.empty-detail h3 { margin: 8px 0; font-size: 1.4rem; }
+.bos-icerik { color: var(--muted); }
+
+@media (max-width: 800px) {
+  .management-layout { grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); }
+  .management-detail { padding: 20px; }
+}
+@media (max-width: 600px) {
+  .management-heading { align-items: stretch; flex-direction: column; }
+  .department-filter { width: 100%; }
+  .management-layout { grid-template-columns: 1fr; }
+  .management-members { border-right: 0; border-bottom: 1px solid var(--line); }
+  #managementPeople { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  button.management-person { min-width: 0; padding: 8px 6px; }
+  .management-detail { padding: 18px 14px; }
+  .member-task-top { flex-direction: column; }
+  .management-task-form form { grid-template-columns: 1fr; }
+  .management-task-form .form-wide { grid-column: auto; }
+}
+.management-open-tasks { margin-top: 30px; padding-top: 24px; border-top: 1px solid var(--line); }
+.management-task-form > p { margin: -5px 0 18px; color: var(--muted); font-size: .82rem; }
+.claim-task { min-height: 34px; padding: 6px 10px; font-size: .7rem; }
+/* Duyuru ve etkinlik form yerleşimi */
+#contentForm.announcement-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 18px; }
+.announcement-fields { display: grid; grid-column: 1; grid-row: 1; grid-template-columns: 1fr; align-content: start; gap: 16px; }
+.announcement-body { grid-column: 2; grid-row: 1; align-self: stretch; }
+.announcement-body textarea { min-height: 245px; height: calc(100% - 24px); }
+.announcement-actions { display: flex; align-items: center; gap: 8px; }
+#contentForm.event-form .event-description { grid-column: 1 / -1; justify-self: center; width: min(100%, 850px); }
+#contentForm.event-form .event-description textarea { min-height: 170px; }
+.team-hierarchy { display: grid; gap: 18px; margin-top: 20px; }
+.hierarchy-root, .hierarchy-department { padding: 22px; border: 1px solid var(--line); background: var(--surface); }
+.hierarchy-root { border-top: 3px solid var(--ink); }
+.hierarchy-department-heading { display: flex; align-items: baseline; justify-content: space-between; max-width: none; margin: 0 0 18px; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--line); }
+.hierarchy-department-heading h3 { margin: 4px 0 0; }
+.hierarchy-department-roles { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.6fr); gap: 20px; }
+.hierarchy-role > h4 { margin: 0 0 10px; color: var(--muted); font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; }
+.hierarchy-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.hierarchy-person { margin: 0; padding: 14px; border: 1px solid var(--line); background: #f6f6f4; }
+.hierarchy-person-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.hierarchy-person-heading strong { font-family: "Space Grotesk", sans-serif; }
+.hierarchy-person p { margin: 5px 0 2px; color: var(--muted); font-size: .78rem; }
+.hierarchy-person small { color: var(--muted); font-size: .7rem; }
+.hierarchy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; }
+.hierarchy-actions button { min-height: 32px; padding: 5px 8px; font-size: .68rem; }
+.hierarchy-empty { margin: 0; color: var(--muted); font-size: .8rem; }
+
+@media (max-width: 700px) {
+  #contentForm.announcement-form { grid-template-columns: 1fr; }
+  .announcement-fields, .announcement-body { grid-column: 1; grid-row: auto; }
+  .announcement-body textarea { height: auto; min-height: 170px; }
+  #contentForm.event-form .event-description { grid-column: 1; width: 100%; }
+  .hierarchy-department-roles { grid-template-columns: 1fr; gap: 18px; }
+  .hierarchy-root, .hierarchy-department { padding: 16px; }
+  .hierarchy-people { grid-template-columns: 1fr; }
+}
+/* Form alanlarını aynı kenar ve sütun çizgilerine oturt */
+#contentForm.announcement-form { align-items: start; }
+#contentForm.announcement-form .announcement-fields { align-content: start; }
+#contentForm.announcement-form .announcement-body { display: grid; grid-template-rows: auto 1fr; align-self: stretch; align-content: stretch; gap: 7px; }
+#contentForm.announcement-form .announcement-body textarea { height: auto; min-height: 245px; }
+#contentForm.event-form .event-description { width: 100%; max-width: none; justify-self: stretch; margin: 0; }
+#contentForm.event-form .event-description textarea { width: 100%; min-height: 170px; }
+
+@media (max-width: 700px) {
+  #contentForm.announcement-form { grid-template-columns: minmax(0, 1fr); }
+  #contentForm.announcement-form .announcement-fields { grid-column: 1; grid-row: 1; }
+  #contentForm.announcement-form .announcement-body { grid-column: 1; grid-row: 2; }
+  #contentForm.announcement-form .announcement-body textarea { min-height: 170px; }
+  #contentForm.event-form .event-description { grid-column: 1; width: 100%; }
+}
+/* İçerik alanını sol menüden başlat ve hiyerarşi kartlarını sıklaştır */
+body:not(:has(#girisForm)) main { width: min(100%, 1500px); margin: 0; }
+body:not(:has(#girisForm)) footer { width: min(100%, 1500px); margin: 0; }
+.hierarchy-department-roles { grid-template-columns: minmax(190px, .7fr) minmax(0, 2.3fr); gap: 14px; }
+.hierarchy-people { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.hierarchy-person { min-width: 0; padding: 10px 11px; }
+.hierarchy-person-heading { align-items: center; gap: 6px; }
+.hierarchy-person-heading strong { min-width: 0; font-size: .88rem; overflow-wrap: anywhere; }
+.hierarchy-person .rozet { flex: 0 0 auto; padding: 3px 6px; font-size: .64rem; }
+.hierarchy-person p { margin: 3px 0 0; font-size: .72rem; overflow-wrap: anywhere; }
+.hierarchy-person small { display: block; margin-top: 2px; }
+.hierarchy-actions { gap: 4px; margin-top: 7px; }
+.hierarchy-actions button { min-height: 29px; padding: 4px 7px; font-size: .66rem; }
+.hierarchy-root, .hierarchy-department { padding: 18px; }
+.hierarchy-department-roles { gap: 12px; }
+
+@media (max-width: 700px) {
+  body:not(:has(#girisForm)) main { width: 100%; margin: 0; }
+  body:not(:has(#girisForm)) footer { width: 100%; margin: 0; }
+  .hierarchy-department-roles { grid-template-columns: 1fr; }
+  .hierarchy-people { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .hierarchy-root, .hierarchy-department { padding: 14px; }
+}
+/* Duyuru metninin alt kenarını sol taraftaki departman alanına hizala */
+#contentForm.announcement-form .announcement-body textarea { height: 220px; min-height: 220px; }
+@media (max-width: 700px) {
+  #contentForm.announcement-form .announcement-body textarea { height: auto; min-height: 170px; }
+}
+/* Etkinlikte departman seçimini başlıkla aynı satıra al */
+#contentForm.event-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "title department"
+    "description description"
+    "location time"
+    "start end"
+    "actions .";
+  align-items: start;
+}
+#contentForm.event-form .event-title { grid-area: title; }
+#contentForm.event-form .event-department { grid-area: department; }
+#contentForm.event-form .event-description { grid-area: description; }
+#contentForm.event-form .event-location { grid-area: location; }
+#contentForm.event-form .event-time { grid-area: time; }
+#contentForm.event-form .event-start { grid-area: start; }
+#contentForm.event-form .event-end { grid-area: end; }
+#contentForm.event-form .event-actions { grid-area: actions; }
+
+@media (max-width: 700px) {
+  #contentForm.event-form {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "department" "description" "location" "time" "start" "end" "actions";
+  }
+}

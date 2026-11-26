@@ -47,23 +47,48 @@ function showInviteLink(url) {
   box.append(note, link, copy);
 }
 
+function personCard(person, departmentLabel = deptName(person.department_id)) {
+  const role = roleNames[person.role] || "Üye";
+  const actions = isAdmin() && person.role !== "admin"
+    ? '<div class="hierarchy-actions">' +
+      (person.invite_pending ? '<span class="rozet">Davet bekliyor</span><button type="button" class="buton-ikincil" data-resend-member="' + esc(person.id) + '">Linki yenile</button>' : "") +
+      '<button type="button" class="buton-ikincil" data-edit-member="' + esc(person.id) + '">Düzenle</button><button type="button" class="buton-sil" data-delete-member="' + esc(person.id) + '">Sil</button></div>'
+    : "";
+  return '<article class="hierarchy-person"><div class="hierarchy-person-heading"><strong>' + esc(person.full_name) + '</strong><span class="rozet">' + esc(person.invite_pending ? "Davet bekliyor" : role) + '</span></div><p>' +
+    esc(person.username || "Kullanıcı adı yok") + '</p>' + (departmentLabel ? '<small>' + esc(departmentLabel) + '</small>' : "") + actions + '</article>';
+}
+
+function roleGroup(title, people, emptyText) {
+  return '<div class="hierarchy-role"><h4>' + title + '</h4><div class="hierarchy-people">' +
+    (people.length ? people.map(person => personCard(person, "")).join("") : '<p class="hierarchy-empty">' + emptyText + '</p>') + '</div></div>';
+}
+
+function renderHierarchy(people) {
+  const leaders = people.filter(person => person.role === "admin");
+  return '<div id="memberHierarchy" class="team-hierarchy">' +
+    (leaders.length ? '<section class="hierarchy-root"><span class="eyebrow">TAKIM LİDERLİĞİ</span><div class="hierarchy-people">' + leaders.map(person => personCard(person, "Tüm takım")).join("") + '</div></section>' : "") +
+    data.departments.map(department => {
+      const captains = people.filter(person => person.role === "captain" && person.department_id === department.id);
+      const members = people.filter(person => person.role === "member" && person.department_id === department.id);
+      return '<section class="hierarchy-department"><div class="hierarchy-department-heading"><span class="eyebrow">DEPARTMAN</span><h3>' + esc(department.name) + '</h3></div><div class="hierarchy-department-roles">' +
+        roleGroup("Yan Kaptanlar", captains, "Yan kaptan atanmamış.") + roleGroup("Üyeler", members, "Bu departmanda üye yok.") + '</div></section>';
+    }).join("") + '</div>';
+}
+
 function renderMembers() {
-  if (!isAdmin()) {
-    main.innerHTML = "<h2>Bu sayfaya yalnızca ana kaptan erişebilir.</h2>";
-    return;
-  }
-  main.innerHTML = '<h2>Üyeler ve kaptanlar</h2><p>Yeni üyeye e-posta yerine paylaşabileceğin bir davet bağlantısı oluşturulur. Başka bilgisayardaki üye kullanacaksa bu sayfayı önce sunucu bilgisayarının ağ adresiyle aç.</p>' +
-    '<section class="kart"><h3 id="memberTitle">Yeni kullanıcı davet et</h3><form id="memberForm"><input name="id" type="hidden">' +
-    '<label>Ad soyad<input name="full_name" required></label><label>Kullanıcı adı<input name="username"></label><label>E-posta<input name="email" type="email" required></label>' +
-    '<label>Rol<select name="role"><option value="member">Üye</option><option value="captain">Yan kaptan</option></select></label><label>Departman<select name="department_id" required></select></label>' +
-    '<div class="uye-form-islemleri"><button id="memberSave">Davet linki oluştur</button><button type="button" class="buton-ikincil" id="memberCancel" hidden>Vazgeç</button></div></form><p id="memberMsg" role="status"></p></section>' +
-    '<div class="kart"><table><thead><tr><th>Ad</th><th>Kullanıcı adı</th><th>Rol</th><th>Departman</th><th>İşlem</th></tr></thead><tbody id="memberRows"></tbody></table></div>';
+  main.innerHTML = "<h2>Üyeler ve kaptanlar</h2><p>" +
+    (isAdmin()
+      ? "Departman hiyerarşisini görüntüleyip kullanıcı hesaplarını yönetebilirsin."
+      : "Tüm departmanlardaki yan kaptanları ve üyeleri görüntüleyebilirsin.") + "</p>" +
+    (isAdmin() ? '<section class="kart"><h3 id="memberTitle">Yeni kullanıcı davet et</h3><form id="memberForm"><input name="id" type="hidden">' +
+      '<label>Ad soyad<input name="full_name" required></label><label>Kullanıcı adı<input name="username"></label><label>E-posta<input name="email" type="email" required></label>' +
+      '<label>Rol<select name="role"><option value="member">Üye</option><option value="captain">Yan kaptan</option></select></label><label>Departman<select name="department_id" required></select></label>' +
+      '<div class="uye-form-islemleri"><button id="memberSave">Davet linki oluştur</button><button type="button" class="buton-ikincil" id="memberCancel" hidden>Vazgeç</button></div></form><p id="memberMsg" role="status"></p></section>' : "") +
+    renderHierarchy(data.people.filter(person => isAdmin() || !person.invite_pending));
+
+  if (!isAdmin()) return;
   const form = $("#memberForm");
   form.elements.department_id.innerHTML = data.departments.map(department => '<option value="' + esc(department.id) + '">' + esc(department.name) + "</option>").join("");
-  $("#memberRows").innerHTML = data.people.map(person => "<tr><td>" + esc(person.full_name) + "</td><td>" + esc(person.username || "—") + '</td><td><span class="rozet">' + esc(roleNames[person.role] || "Beklemede") + "</span></td><td>" + esc(deptName(person.department_id)) + '</td><td class="islem-hucre">' +
-    (person.role === "admin" ? "Yönetici hesabı" : (person.invite_pending ? '<span class="rozet">Davet bekliyor</span> <button class="buton-ikincil" data-resend-member="' + esc(person.id) + '">Linki yenile</button> ' : "") +
-      '<button class="buton-ikincil" data-edit-member="' + esc(person.id) + '">Düzenle</button> <button class="buton-sil" data-delete-member="' + esc(person.id) + '">Sil</button>') + "</td></tr>").join("") ||
-    '<tr><td colspan="5">Henüz üye eklenmemiş.</td></tr>';
   const reset = () => {
     form.reset();
     form.elements.id.value = "";
@@ -99,7 +124,7 @@ function renderMembers() {
       if ($("#memberSave")) $("#memberSave").disabled = false;
     }
   };
-  $("#memberRows").addEventListener("click", async event => {
+  $("#memberHierarchy").addEventListener("click", async event => {
     const edit = event.target.closest("[data-edit-member]");
     const remove = event.target.closest("[data-delete-member]");
     const renew = event.target.closest("[data-resend-member]");

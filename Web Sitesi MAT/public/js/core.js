@@ -71,8 +71,10 @@ function setupNavigation() {
     nav.setAttribute("aria-label", "Ana menü");
     header.append(nav);
   }
-  const links = '<ul><li><a href="index.html">Ana Sayfa</a></li><li><a href="gorevler.html">Görevler</a></li><li><a href="etkinlikler.html">Etkinlikler</a></li><li><a href="duyurular.html">Duyurular</a></li><li><a href="departmanlar.html">Departmanlar</a></li>' +
-    (isAdmin() ? '<li><a href="uyeler.html">Üyeler ve Kaptanlar</a></li>' : "") + "</ul>";
+  const managementLink = isAdmin()
+    ? '<li><a href="takim-yonetimi.html">Takım Yönetimi</a></li>'
+    : isCaptain() ? '<li><a href="takim-yonetimi.html">Departman Yönetimi</a></li>' : "";
+  const links = '<ul><li><a href="index.html">Ana Sayfa</a></li><li><a href="gorevler.html">Görevler</a></li><li><a href="etkinlikler.html">Etkinlikler</a></li><li><a href="duyurular.html">Duyurular</a></li>' + managementLink + '<li><a href="uyeler.html">Üyeler ve Kaptanlar</a></li></ul>';
   nav.innerHTML = links;
   const currentPage = location.pathname.split("/").pop() || "index.html";
   nav.querySelectorAll("a").forEach(link => {
