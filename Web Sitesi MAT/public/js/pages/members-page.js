@@ -80,25 +80,45 @@ function renderMembers() {
     (isAdmin()
       ? "Departman hiyerarşisini görüntüleyip kullanıcı hesaplarını yönetebilirsin."
       : "Tüm departmanlardaki yan kaptanları ve üyeleri görüntüleyebilirsin.") + "</p>" +
-    (isAdmin() ? '<section class="kart"><h3 id="memberTitle">Yeni kullanıcı davet et</h3><form id="memberForm"><input name="id" type="hidden">' +
+    (isAdmin() ? '<div class="page-actions"><button type="button" id="memberNewButton">＋ Yeni üye</button></div><dialog id="memberModal" class="portal-modal" aria-labelledby="memberTitle"><div class="portal-modal-content"><div class="portal-modal-header"><div><span class="eyebrow">TAKIM HESAPLARI</span><h3 id="memberTitle">Yeni kullanıcı davet et</h3></div><button type="button" class="portal-modal-close buton-ikincil" id="memberClose" aria-label="Pencereyi kapat">×</button></div><form id="memberForm"><input name="id" type="hidden">' +
       '<label>Ad soyad<input name="full_name" required></label><label>Kullanıcı adı<input name="username"></label><label>E-posta<input name="email" type="email" required></label>' +
-      '<label>Rol<select name="role"><option value="member">Üye</option><option value="captain">Yan kaptan</option></select></label><label>Departman<select name="department_id" required></select></label>' +
-      '<div class="uye-form-islemleri"><button id="memberSave">Davet linki oluştur</button><button type="button" class="buton-ikincil" id="memberCancel" hidden>Vazgeç</button></div></form><p id="memberMsg" role="status"></p></section>' : "") +
+      '<label>Rol<select name="role"><option value="member">Üye</option><option value="captain">Yan kaptan</option></select></label><label class="member-department-field">Departman<select name="department_id" required></select></label>' +
+      '<div class="uye-form-islemleri"><button id="memberSave">Davet linki oluştur</button><button type="button" class="buton-ikincil" id="memberCancel">Vazgeç</button></div></form><div id="memberMsg" role="status"></div></div></dialog>' : "") +
     renderHierarchy(data.people.filter(person => isAdmin() || !person.invite_pending));
 
   if (!isAdmin()) return;
   const form = $("#memberForm");
+  const modal = $("#memberModal");
   form.elements.department_id.innerHTML = data.departments.map(department => '<option value="' + esc(department.id) + '">' + esc(department.name) + "</option>").join("");
   const reset = () => {
     form.reset();
     form.elements.id.value = "";
     form.elements.email.disabled = false;
     form.elements.email.required = true;
+    form.hidden = false;
     $("#memberTitle").textContent = "Yeni kullanıcı davet et";
     $("#memberSave").textContent = "Davet linki oluştur";
-    $("#memberCancel").hidden = true;
+    $("#memberMsg").replaceChildren();
   };
-  $("#memberCancel").onclick = reset;
+  const closeModal = () => {
+    reset();
+    modal.close();
+  };
+  $("#memberNewButton").onclick = () => {
+    reset();
+    modal.showModal();
+    form.elements.full_name.focus();
+  };
+  $("#memberCancel").onclick = closeModal;
+  $("#memberClose").onclick = closeModal;
+  modal.addEventListener("click", event => {
+    if (event.target === modal) closeModal();
+  });
+  modal.addEventListener("close", () => {
+    if (!form.isConnected) return;
+    form.hidden = false;
+    reset();
+  });
   form.onsubmit = async event => {
     event.preventDefault();
     const id = form.elements.id.value;
@@ -116,7 +136,12 @@ function renderMembers() {
       const result = await manageMember(body);
       await loadData();
       renderMembers();
-      if (result?.invite_url) showInviteLink(result.invite_url);
+      if (result?.invite_url) {
+        $("#memberForm").hidden = true;
+        $("#memberTitle").textContent = "Davet bağlantısı hazır";
+        showInviteLink(result.invite_url);
+        $("#memberModal").showModal();
+      }
       else message(id ? "Üye güncellendi." : "İşlem tamamlandı.");
     } catch (error) {
       $("#memberMsg").textContent = "İşlem yapılamadı: " + error.message;
@@ -147,10 +172,12 @@ function renderMembers() {
       form.elements.email.value = "";
       form.elements.email.disabled = true;
       form.elements.email.required = false;
+      form.hidden = false;
+      $("#memberMsg").replaceChildren();
       $("#memberTitle").textContent = "Üye bilgilerini düzenle";
       $("#memberSave").textContent = "Değişiklikleri kaydet";
-      $("#memberCancel").hidden = false;
-      form.scrollIntoView({ behavior: "smooth", block: "center" });
+      modal.showModal();
+      form.elements.full_name.focus();
     }
     if (remove) {
       const person = data.people.find(item => item.id === remove.dataset.deleteMember);

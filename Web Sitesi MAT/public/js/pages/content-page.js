@@ -7,14 +7,15 @@ function renderContent(kind) {
   const canWrite = isAdmin() || isCaptain();
   const departments = isCaptain() ? data.departments.filter(department => department.id === data.profile.department_id) : data.departments;
   const formFields = isAnnouncement
-    ? '<div class="announcement-fields"><label>Başlık<input name="title" required></label><label>Tarih<input name="publish_on" type="date" required></label><label>Departman<select name="department_id" required></select></label><div class="form-islemleri announcement-actions"><button>Kaydet</button><button type="button" id="cancelContent" class="buton-ikincil" hidden>Vazgeç</button></div></div><label class="announcement-body">Duyuru metni<textarea name="body" required rows="7"></textarea></label>'
-    : '<label class="event-title">Başlık<input name="title" required></label><label class="event-department">Departman<select name="department_id" required></select></label><label class="event-description">Açıklama<textarea name="description" rows="4"></textarea></label><label class="event-location">Yer<input name="location"></label><label class="event-time">Saat<input name="starts_at" type="time"></label><label class="event-start">Başlangıç tarihi<input name="starts_on" type="date" required></label><label class="event-end">Bitiş tarihi<input name="ends_on" type="date" required></label><div class="form-islemleri event-actions"><button>Kaydet</button><button type="button" id="cancelContent" class="buton-ikincil" hidden>Vazgeç</button></div>';
+    ? '<div class="announcement-fields"><label>Başlık<input name="title" required></label><label>Tarih<input name="publish_on" type="date" required></label><label>Departman<select name="department_id" required></select></label><div class="form-islemleri announcement-actions"><button>Kaydet</button><button type="button" id="cancelContent" class="buton-ikincil">Vazgeç</button></div></div><label class="announcement-body">Duyuru metni<textarea name="body" required rows="7"></textarea></label>'
+    : '<label class="event-title">Başlık<input name="title" required></label><label class="event-department">Departman<select name="department_id" required></select></label><label class="event-description">Açıklama<textarea name="description" rows="4"></textarea></label><label class="event-location">Yer<input name="location"></label><label class="event-time">Saat<input name="starts_at" type="time"></label><label class="event-start">Başlangıç tarihi<input name="starts_on" type="date" required></label><label class="event-end">Bitiş tarihi<input name="ends_on" type="date" required></label><div class="form-islemleri event-actions"><button>Kaydet</button><button type="button" id="cancelContent" class="buton-ikincil">Vazgeç</button></div>';
 
   main.innerHTML = "<h2>" + (isAnnouncement ? "Duyurular" : "Etkinlikler") + '</h2><p id="appMessage" role="status"></p>' +
-    (canWrite ? '<section class="kart"><h3 id="contentTitle">Yeni ' + (isAnnouncement ? "duyuru" : "etkinlik") + '</h3><form id="contentForm" class="' + (isAnnouncement ? "announcement-form" : "event-form") + '"><input name="id" type="hidden">' + formFields + '</form></section>' : "") +
+    (canWrite ? '<div class="page-actions"><button type="button" id="contentNewButton">＋ Yeni ' + (isAnnouncement ? "duyuru" : "etkinlik") + '</button></div><dialog id="contentModal" class="portal-modal" aria-labelledby="contentTitle"><div class="portal-modal-content"><div class="portal-modal-header"><div><span class="eyebrow">' + (isAnnouncement ? "TAKIM DUYURUSU" : "TAKIM ETKİNLİĞİ") + '</span><h3 id="contentTitle">Yeni ' + (isAnnouncement ? "duyuru" : "etkinlik") + ' ekle</h3></div><button type="button" class="portal-modal-close buton-ikincil" id="closeContent" aria-label="Pencereyi kapat">×</button></div><form id="contentForm" class="' + (isAnnouncement ? "announcement-form" : "event-form") + '"><input name="id" type="hidden">' + formFields + '</form><p id="contentModalMessage" class="portal-modal-message" role="status"></p></div></dialog>' : "") +
     "<section><h3>Paylaşılan " + (isAnnouncement ? "duyurular" : "etkinlikler") + '</h3><div id="contentList"></div></section>';
   const form = $("#contentForm");
   if (form) {
+    const modal = $("#contentModal");
     form.elements.department_id.innerHTML = (isAdmin() ? '<option value="">Tüm departmanlar</option>' : "") +
       departments.map(department => '<option value="' + esc(department.id) + '">' + esc(department.name) + "</option>").join("");
     form.elements.department_id.required = !isAdmin();
@@ -27,14 +28,30 @@ function renderContent(kind) {
       form.reset();
       form.elements.id.value = "";
       $("#contentTitle").textContent = "Yeni " + (isAnnouncement ? "duyuru" : "etkinlik") + " ekle";
-      $("#cancelContent").hidden = true;
+      $("#cancelContent").textContent = "Vazgeç";
+      $("#contentModalMessage").textContent = "";
+      $("#contentModalMessage").classList.remove("hata");
       if (isAnnouncement) form.elements.publish_on.value = today();
       else {
         form.elements.starts_on.value = today();
         form.elements.ends_on.value = today();
       }
     };
-    $("#cancelContent").onclick = reset;
+    const closeModal = () => {
+      reset();
+      modal.close();
+    };
+    modal.addEventListener("close", reset);
+    $("#contentNewButton").onclick = () => {
+      reset();
+      modal.showModal();
+      form.elements.title.focus();
+    };
+    $("#cancelContent").onclick = closeModal;
+    $("#closeContent").onclick = closeModal;
+    modal.addEventListener("click", event => {
+      if (event.target === modal) closeModal();
+    });
     form.onsubmit = async event => {
       event.preventDefault();
       const id = form.elements.id.value;
@@ -49,7 +66,8 @@ function renderContent(kind) {
         };
       } else {
         if (form.elements.ends_on.value < form.elements.starts_on.value) {
-          message("Bitiş tarihi başlangıçtan önce olamaz.", true);
+          $("#contentModalMessage").textContent = "Bitiş tarihi başlangıçtan önce olamaz.";
+          $("#contentModalMessage").classList.add("hata");
           return;
         }
         payload = {
@@ -66,7 +84,8 @@ function renderContent(kind) {
         ? await db.from(tableName).update(payload).eq("id", id)
         : await db.from(tableName).insert({ ...payload, created_by: data.user.id });
       if (result.error) {
-        message("Kaydedilemedi: " + result.error.message, true);
+        $("#contentModalMessage").textContent = "Kaydedilemedi: " + result.error.message;
+        $("#contentModalMessage").classList.add("hata");
         return;
       }
       await loadData();
@@ -104,8 +123,10 @@ function renderContent(kind) {
         form.elements.ends_on.value = item.ends_on;
       }
       $("#contentTitle").textContent = (isAnnouncement ? "Duyuru" : "Etkinlik") + " düzenle";
-      $("#cancelContent").hidden = false;
-      form.scrollIntoView({ behavior: "smooth", block: "center" });
+      $("#contentModalMessage").textContent = "";
+      $("#contentModalMessage").classList.remove("hata");
+      modal.showModal();
+      form.elements.title.focus();
     }
     if (remove) {
       const item = items.find(entry => entry.id === remove.dataset.deleteContent);

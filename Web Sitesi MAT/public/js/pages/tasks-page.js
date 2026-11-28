@@ -1,39 +1,50 @@
 import { $, data, dateText, db, deptName, esc, isAdmin, isCaptain, isMember, loadData, main, message, personName, startApp } from "../core.js";
 
-function taskTable(tasks, options = {}) {
-  const rows = tasks.map(task => {
-    let status = '<span class="task-status-pill ' + (task.status === "Tamamlandı" ? "status-done" : task.status === "Devam ediyor" ? "status-active" : "status-waiting") + '">' + esc(task.status) + '</span>';
-    if (options.changeStatus && task.assignee_id === data.user.id) {
-      status = '<select data-status="' + esc(task.id) + '" aria-label="' + esc(task.title) + ' görev durumu"><option ' + (task.status === "Bekliyor" ? "selected" : "") + '>Bekliyor</option><option ' + (task.status === "Devam ediyor" ? "selected" : "") + '>Devam ediyor</option><option ' + (task.status === "Tamamlandı" ? "selected" : "") + ">Tamamlandı</option></select>";
-    } else if (options.claim && !task.assignee_id) {
-      status = '<button type="button" class="buton-ikincil claim-task" data-claim-task="' + esc(task.id) + '">Görevi üstlen</button>';
-    }
-    return "<tr><td class=\"task-name\"><strong>" + esc(task.title) + "</strong>" + (task.description ? "<span class=\"task-description\">" + esc(task.description) + "</span>" : "") + "</td>" +
-      (options.hideDepartment ? "" : "<td>" + esc(deptName(task.department_id)) + "</td>") + "<td>" + esc(personName(task.assignee_id)) + "</td><td>" + dateText(task.starts_on) + "</td><td>" + dateText(task.due_on, "Süresiz") + "</td><td>" + status + "</td></tr>";
+const taskStatuses = [
+  { value: "Bekliyor", key: "waiting" },
+  { value: "Devam ediyor", key: "progress" },
+  { value: "Tamamlandı", key: "done" }
+];
+
+function taskCard(task, canClaim, canUpdateStatus) {
+  const ownerName = personName(task.assignee_id);
+  const initials = ownerName === "Atanmamış" ? "?" : ownerName.trim().split(/\s+/).map(part => part[0]).slice(0, 2).join("").toLocaleUpperCase("tr");
+  const isOwnTask = task.assignee_id === data.user.id;
+  const statusControl = canUpdateStatus && isOwnTask
+    ? '<select class="kanban-task-status-control" data-status="' + esc(task.id) + '" aria-label="' + esc(task.title) + ' görev durumu">' + taskStatuses.map(item => '<option value="' + item.value + '" ' + (task.status === item.value ? "selected" : "") + '>' + item.value + '</option>').join("") + '</select>'
+    : canClaim && !task.assignee_id && task.status !== "Tamamlandı"
+      ? '<button type="button" class="kanban-claim buton-ikincil" data-claim-task="' + esc(task.id) + '">＋ Üstlen</button>'
+      : "";
+  return '<article class="kanban-task"><h4>' + esc(task.title) + '</h4>' +
+    '<div class="kanban-task-meta"><div class="kanban-task-assignee"><span class="kanban-avatar">' + esc(initials) + '</span><span>' + esc(ownerName) + '</span></div>' +
+    '<span class="kanban-task-date-range" aria-label="Başlangıç: ' + dateText(task.starts_on) + ', son tarih: ' + dateText(task.due_on, "Süresiz") + '">' + dateText(task.starts_on) + ' → ' + dateText(task.due_on, "Süresiz") + '</span></div>' +
+    (task.description ? '<details class="kanban-task-details"><summary>Açıklama</summary><p>' + esc(task.description) + '</p></details>' : '') +
+    (statusControl ? '<div class="kanban-task-actions">' + statusControl + '</div>' : '') + '</article>';
+}
+
+function departmentBoard(department, index, canClaim, canUpdateStatus) {
+  const tasks = data.tasks.filter(task => task.department_id === department.id);
+  const tones = ["violet", "green", "amber", "blue"];
+  const columns = taskStatuses.map(status => {
+    const columnTasks = tasks.filter(task => task.status === status.value)
+      .sort((a, b) => (a.due_on || "9999-12-31").localeCompare(b.due_on || "9999-12-31"));
+    return '<section class="kanban-column column-' + status.key + '" aria-label="' + status.value + ' görevler"><div class="kanban-column-heading"><span class="kanban-status-dot"></span><h3>' + status.value + '</h3><span class="kanban-column-count">' + columnTasks.length + '</span></div><div class="kanban-column-cards">' +
+      (columnTasks.length ? columnTasks.map(task => taskCard(task, canClaim, canUpdateStatus)).join("") : '<p class="kanban-empty">Bu sütunda görev yok.</p>') + '</div></section>';
   }).join("");
-  const columns = options.hideDepartment ? 5 : 6;
-  return '<div class="kart tablo-karti task-table-card"><table class="task-table' + (options.hideDepartment ? ' task-table-compact' : '') + '"><thead><tr><th>Görev</th>' +
-    (options.hideDepartment ? "" : "<th>Departman</th>") + '<th>Sorumlu</th><th>Başlangıç</th><th>Son tarih</th><th>Durum / İşlem</th></tr></thead><tbody>' +
-    (rows || '<tr><td colspan="' + columns + '" class="bos-icerik">Bu bölümde görev yok.</td></tr>') + "</tbody></table></div>";
+  return '<details class="kanban-department" data-tone="' + tones[index % tones.length] + '" open><summary class="kanban-department-summary"><span class="kanban-disclosure" aria-hidden="true"></span><span class="kanban-department-name">' + esc(department.name) + '</span><span class="kanban-department-count">' + tasks.length + ' görev</span></summary><div class="kanban-board-scroll"><div class="kanban-board">' + columns + '</div></div></details>';
 }
 
 function renderTasks() {
-  const ownTasks = data.tasks.filter(task => task.assignee_id === data.user.id);
-  const availableTasks = data.tasks.filter(task => !task.assignee_id && task.status !== "Tamamlandı");
-  const otherAssignedTasks = data.tasks.filter(task => task.assignee_id && task.assignee_id !== data.user.id);
-  const scopedTaskCount = ownTasks.length + availableTasks.length + otherAssignedTasks.length;
-  const memberView = isMember() || isCaptain();
-  const taskContent = memberView
-    ? '<section class="task-department task-department-scope"><div class="task-department-heading"><div><span class="eyebrow">DEPARTMAN GÖREVLERİ</span><h3>' + esc(deptName(data.profile.department_id)) + '</h3></div><span class="task-count">' + scopedTaskCount + ' görev</span></div><div class="task-category-list">' +
-      '<section class="task-category"><div class="task-category-heading"><h4>Üstlendiğim görevler</h4><span class="task-count">' + ownTasks.length + '</span></div>' + taskTable(ownTasks, { changeStatus: true, hideDepartment: true }) + '</section>' +
-      '<section class="task-category"><div class="task-category-heading"><h4>Üstlenilebilir görevler</h4><span class="task-count">' + availableTasks.length + '</span></div>' + taskTable(availableTasks, { claim: true, hideDepartment: true }) + '</section>' +
-      '<section class="task-category"><div class="task-category-heading"><h4>Departmandaki diğer görevler</h4><span class="task-count">' + otherAssignedTasks.length + '</span></div>' + taskTable(otherAssignedTasks, { hideDepartment: true }) + '</section></div></section>'
-    : '<div class="task-departments">' + data.departments.map(department => {
-        const departmentTasks = data.tasks.filter(task => task.department_id === department.id);
-        return '<section class="task-department"><div class="task-department-heading"><div><span class="eyebrow">DEPARTMAN</span><h3>' + esc(department.name) + '</h3></div><span class="task-count">' + departmentTasks.length + ' görev</span></div>' +
-          (departmentTasks.length ? taskTable(departmentTasks, { hideDepartment: true }) : '<p class="task-department-empty">Bu departmanda henüz görev bulunmuyor.</p>') + '</section>';
-      }).join("") + '</div>';
-  main.innerHTML = "<h2>Görevler</h2><p>" + (isAdmin() ? "Takım görevlerini departmanlarına göre incele." : "Kendi departmanındaki görevleri takip et, üstlen veya durumlarını güncelle.") + '</p><p id="appMessage" role="status"></p>' + taskContent;
+  const canManageOwnTasks = isMember() || isCaptain();
+  const departments = isAdmin()
+    ? data.departments
+    : data.departments.filter(department => department.id === data.profile.department_id);
+  const totalTasks = data.tasks.length;
+  const board = departments.length
+    ? departments.map((department, index) => departmentBoard(department, index, canManageOwnTasks, canManageOwnTasks)).join("")
+    : '<section class="kanban-no-department"><h3>Departman atanmamış</h3><p>Görev panosunu görmek için bir takım yöneticisinden departman ataması iste.</p></section>';
+
+  main.innerHTML = '<div class="kanban-page-heading"><div><span class="eyebrow">TAKIM GÖREV PANOSU</span><h2>Görevler</h2><p>' + (isAdmin() ? "Görevleri departmanlara ve durumlarına göre takip et." : "Departmanındaki görevleri takip et, üstlen veya durumunu güncelle.") + '</p></div><span class="kanban-total-count">' + totalTasks + ' görev</span></div><p id="appMessage" role="status"></p><div class="kanban-departments">' + board + '</div>';
 
   main.onclick = async event => {
     const claim = event.target.closest("[data-claim-task]");
